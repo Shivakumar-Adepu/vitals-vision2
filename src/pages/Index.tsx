@@ -1,9 +1,13 @@
 import { Header } from '@/components/dashboard/Header';
 import { StatusCards } from '@/components/dashboard/StatusCards';
-import { CameraFeed } from '@/components/dashboard/CameraFeed';
+import { LiveCameraFeed } from '@/components/dashboard/LiveCameraFeed';
 import { AlertLog } from '@/components/dashboard/AlertLog';
 import { VitalsChart } from '@/components/dashboard/VitalsChart';
 import { useMockAI } from '@/hooks/useMockAI';
+import { Link } from 'react-router-dom';
+import { Smartphone, ExternalLink } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 
 const Index = () => {
   const {
@@ -13,7 +17,12 @@ const Index = () => {
     activeAlerts,
     systemHealth,
     currentStatus,
+    addAlert,
   } = useMockAI();
+
+  const handleFallDetected = () => {
+    addAlert('fall');
+  };
 
   return (
     <div className="min-h-screen bg-background">
@@ -33,7 +42,32 @@ const Index = () => {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Camera Feed - Takes 2 columns */}
           <div className="lg:col-span-2 space-y-6">
-            <CameraFeed currentStatus={currentStatus} />
+            <LiveCameraFeed 
+              currentStatus={currentStatus} 
+              onFallDetected={handleFallDetected}
+            />
+            
+            {/* Mobile Camera Link Card */}
+            <Card className="bg-secondary/30 border-dashed">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm font-medium flex items-center gap-2">
+                  <Smartphone className="h-4 w-4 text-primary" />
+                  Use Mobile Phone as Camera
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="text-xs text-muted-foreground mb-3">
+                  Open the camera page on your mobile phone to use it as a dedicated monitoring camera with real AI pose detection.
+                </p>
+                <Link to="/camera" target="_blank">
+                  <Button variant="outline" size="sm" className="flex items-center gap-2">
+                    <ExternalLink className="h-4 w-4" />
+                    Open Mobile Camera Page
+                  </Button>
+                </Link>
+              </CardContent>
+            </Card>
+
             <VitalsChart vitals={vitals} currentStatus={currentStatus} />
           </div>
 
@@ -49,7 +83,7 @@ const Index = () => {
             Vitals-Vision AI — Non-invasive monitoring system for Golden Hour emergency response
           </p>
           <p className="text-xs text-muted-foreground mt-1">
-            CNN-LSTM based fall detection • Privacy-preserving skeleton mapping • Real-time vital signs analysis
+            MediaPipe AI Pose Detection • Privacy-preserving skeleton mapping • Real-time vital signs analysis
           </p>
         </footer>
       </main>
