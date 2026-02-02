@@ -1,0 +1,360 @@
+import { useEffect, useRef, useState, useCallback } from 'react';
+import { Pose, Results, POSE_CONNECTIONS } from '@mediapipe/pose';
+import { Camera } from '@mediapipe/camera_utils';
+import { drawConnectors, drawLandmarks } from '@mediapipe/drawing_utils';
+
+export interface PoseLandmark {
+  x: number;
+  y: number;
+  z: number;
+  visibility?: number;
+}
+
+export interface PoseDetectionResult {
+  landmarks: PoseLandmark[] | null;
+  isFallDetected: boolean;
+  isPersonDetected: boolean;
+  confidence: number;
+}
+
+interface UsePoseDetectionOptions {
+  onFallDetected?: () => void;
+  onPoseUpdate?: (result: PoseDetectionResult) => void;
+  fallThreshold?: number; // Hip-to-shoulder angle threshold for fall detection
+}
+
+export function usePoseDetection(options: UsePoseDetectionOptions = {}) {
+  const { onFallDetected, onPoseUpdate, fallThreshold = 45 } = options;
+  
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const poseRef = useRef<Pose | null>(null);
+  const cameraRef = useRef<Camera | null>(null);
+  
+  const [isLoading, setIsLoading] = useState(true);
+  const [isRunning, setIsRunning] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [currentPose, setCurrentPose] = useState<PoseDetectionResult>({
+    landmarks: null,
+    isFallDetected: false,
+    isPersonDetected: false,
+    confidence: 0,
+  });
+  
+  const fallDetectedRef = useRef(false);
+  const lastFallTimeRef = useRef(0);
+
+  // Calculate if person has fallen based on body orientation
+  const detectFall = useCallback((landmarks: PoseLandmark[]): boolean => {
+    if (!landmarks || landmarks.length < 33) return false;
+
+    // Key landmarks for fall detection
+    const leftShoulder = landmarks[11];
+    const rightShoulder = landmarks[12];
+    const leftHip = landmarks[23];
+    const rightHip = landmarks[24];
+    const nose = landmarks[0];
+
+    // Check visibility
+    const visibilityThreshold = 0.5;
+    if (
+      (leftShoulder.visibility || 0) < visibilityThreshold ||
+      (rightShoulder.visibility || 0) < visibilityThreshold ||
+      (leftHip.visibility || 0) < visibilityThreshold ||
+      (rightHip.visibility || 0) < visibilityThreshold
+    ) {
+      return false;
+    }
+
+    // Calculate mid-points
+    const midShoulder = {
+      x: (leftShoulder.x + rightShoulder.x) / 2,
+      y: (leftShoulder.y + rightShoulder.y) / 2,
+    };
+    const midHip = {
+      x: (leftHip.x + rightHip.x) / 2,
+      y: (leftHip.y + rightHip.y) / 2,
+    };
+
+    // Calculate the angle of the torso from vertical
+    const dx = midShoulder.x - midHip.x;
+    const dy = midShoulder.y - midHip.y;
+    const torsoAngle = Math.abs(Math.atan2(dx, -dy) * (180 / Math.PI));
+
+    // Fall detection criteria:
+    // 1. Torso is nearly horizontal (angle > threshold)
+    // 2. Shoulders are lower than normal standing position (y > 0.6)
+    const isTorsoHorizontal = torsoAngle > fallThreshold;
+    const isShouldersLow = midShoulder.y > 0.55;
+    const isNoseLow = nose.y > 0.6;
+
+    return isTorsoHorizontal && (isShouldersLow || isNoseLow);
+  }, [fallThreshold]);
+
+  // Draw skeleton on canvas
+  const drawSkeleton = useCallback((
+    ctx: CanvasRenderingContext2D,
+    landmarks: PoseLandmark[],
+    isFall: boolean
+  ) => {
+    const width = ctx.canvas.width;
+    const height = ctx.canvas.height;
+
+    // Clear canvas
+    ctx.clearRect(0, 0, width, height);
+
+    // Draw semi-transparent background
+    ctx.fillStyle = 'rgba(30, 41, 59, 0.85)';
+    ctx.fillRect(0, 0, width, height);
+
+    // Convert landmarks to pixel coordinates
+    const pixelLandmarks = landmarks.map(lm => ({
+      x: lm.x * width,
+      y: lm.y * height,
+      z: lm.z,
+      visibility: lm.visibility,
+    }));
+
+    // Define colors based on fall status
+    const skeletonColor = isFall ? '#ef4444' : '#22c55e';
+    const jointColor = isFall ? '#dc2626' : '#16a34a';
+
+    // Draw connections
+    ctx.strokeStyle = skeletonColor;
+    ctx.lineWidth = 3;
+    ctx.lineCap = 'round';
+    ctx.shadowColor = skeletonColor;
+    ctx.shadowBlur = 10;
+
+    POSE_CONNECTIONS.forEach(([startIdx, endIdx]) => {
+      const start = pixelLandmarks[startIdx];
+      const end = pixelLandmarks[endIdx];
+      
+      if (
+        (start.visibility || 0) > 0.5 &&
+        (end.visibility || 0) > 0.5
+      ) {
+        ctx.beginPath();
+        ctx.moveTo(start.x, start.y);
+        ctx.lineTo(end.x, end.y);
+        ctx.stroke();
+      }
+    });
+
+    // Draw joints
+    ctx.shadowBlur = 15;
+    pixelLandmarks.forEach((lm, idx) => {
+      if ((lm.visibility || 0) > 0.5) {
+        ctx.beginPath();
+        // Larger circles for major joints
+        const radius = [0, 11, 12, 23, 24, 13, 14, 25, 26].includes(idx) ? 8 : 5;
+        ctx.arc(lm.x, lm.y, radius, 0, 2 * Math.PI);
+        ctx.fillStyle = jointColor;
+        ctx.fill();
+        ctx.strokeStyle = '#fff';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+    });
+
+    ctx.shadowBlur = 0;
+  }, []);
+
+  // Process pose results
+  const onResults = useCallback((results: Results) => {
+    if (!canvasRef.current) return;
+
+    const ctx = canvasRef.current.getContext('2d');
+    if (!ctx) return;
+
+    const isPersonDetected = results.poseLandmarks && results.poseLandmarks.length > 0;
+    let isFallDetected = false;
+    let confidence = 0;
+
+    if (isPersonDetected && results.poseLandmarks) {
+      const landmarks = results.poseLandmarks as PoseLandmark[];
+      
+      // Calculate average visibility as confidence
+      confidence = landmarks.reduce((sum, lm) => sum + (lm.visibility || 0), 0) / landmarks.length;
+      
+      // Detect fall
+      isFallDetected = detectFall(landmarks);
+      
+      // Draw skeleton
+      drawSkeleton(ctx, landmarks, isFallDetected);
+
+      // Trigger fall callback (with debounce)
+      const now = Date.now();
+      if (isFallDetected && !fallDetectedRef.current && now - lastFallTimeRef.current > 5000) {
+        fallDetectedRef.current = true;
+        lastFallTimeRef.current = now;
+        onFallDetected?.();
+        
+        // Reset after 3 seconds
+        setTimeout(() => {
+          fallDetectedRef.current = false;
+        }, 3000);
+      } else if (!isFallDetected) {
+        fallDetectedRef.current = false;
+      }
+
+      const result: PoseDetectionResult = {
+        landmarks,
+        isFallDetected,
+        isPersonDetected: true,
+        confidence,
+      };
+      
+      setCurrentPose(result);
+      onPoseUpdate?.(result);
+    } else {
+      // No person detected - show empty canvas with message
+      ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+      ctx.fillStyle = 'rgba(30, 41, 59, 0.9)';
+      ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+      
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '16px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('No person detected', ctx.canvas.width / 2, ctx.canvas.height / 2);
+
+      const result: PoseDetectionResult = {
+        landmarks: null,
+        isFallDetected: false,
+        isPersonDetected: false,
+        confidence: 0,
+      };
+      
+      setCurrentPose(result);
+      onPoseUpdate?.(result);
+    }
+  }, [detectFall, drawSkeleton, onFallDetected, onPoseUpdate]);
+
+  // Initialize MediaPipe Pose
+  const initializePose = useCallback(async () => {
+    try {
+      setIsLoading(true);
+      setError(null);
+
+      const pose = new Pose({
+        locateFile: (file) => {
+          return `https://cdn.jsdelivr.net/npm/@mediapipe/pose/${file}`;
+        },
+      });
+
+      pose.setOptions({
+        modelComplexity: 1,
+        smoothLandmarks: true,
+        enableSegmentation: false,
+        smoothSegmentation: false,
+        minDetectionConfidence: 0.5,
+        minTrackingConfidence: 0.5,
+      });
+
+      pose.onResults(onResults);
+      await pose.initialize();
+      
+      poseRef.current = pose;
+      setIsLoading(false);
+    } catch (err) {
+      console.error('Failed to initialize MediaPipe Pose:', err);
+      setError('Failed to initialize pose detection');
+      setIsLoading(false);
+    }
+  }, [onResults]);
+
+  // Start camera
+  const startCamera = useCallback(async (videoElement: HTMLVideoElement, canvasElement: HTMLCanvasElement) => {
+    videoRef.current = videoElement;
+    canvasRef.current = canvasElement;
+
+    if (!poseRef.current) {
+      await initializePose();
+    }
+
+    if (!poseRef.current) {
+      setError('Pose detection not initialized');
+      return;
+    }
+
+    try {
+      const camera = new Camera(videoElement, {
+        onFrame: async () => {
+          if (poseRef.current && videoElement.readyState >= 2) {
+            await poseRef.current.send({ image: videoElement });
+          }
+        },
+        width: 640,
+        height: 480,
+      });
+
+      cameraRef.current = camera;
+      await camera.start();
+      setIsRunning(true);
+    } catch (err) {
+      console.error('Failed to start camera:', err);
+      setError('Failed to access camera. Please allow camera permissions.');
+    }
+  }, [initializePose]);
+
+  // Start with external video source (for IP camera)
+  const startWithVideoSource = useCallback(async (
+    videoElement: HTMLVideoElement,
+    canvasElement: HTMLCanvasElement
+  ) => {
+    videoRef.current = videoElement;
+    canvasRef.current = canvasElement;
+
+    if (!poseRef.current) {
+      await initializePose();
+    }
+
+    if (!poseRef.current) {
+      setError('Pose detection not initialized');
+      return;
+    }
+
+    // Process frames manually
+    const processFrame = async () => {
+      if (poseRef.current && videoElement.readyState >= 2 && isRunning) {
+        await poseRef.current.send({ image: videoElement });
+      }
+      if (isRunning) {
+        requestAnimationFrame(processFrame);
+      }
+    };
+
+    setIsRunning(true);
+    processFrame();
+  }, [initializePose, isRunning]);
+
+  // Stop camera
+  const stopCamera = useCallback(() => {
+    if (cameraRef.current) {
+      cameraRef.current.stop();
+      cameraRef.current = null;
+    }
+    setIsRunning(false);
+  }, []);
+
+  // Cleanup
+  useEffect(() => {
+    return () => {
+      stopCamera();
+      if (poseRef.current) {
+        poseRef.current.close();
+      }
+    };
+  }, [stopCamera]);
+
+  return {
+    isLoading,
+    isRunning,
+    error,
+    currentPose,
+    startCamera,
+    startWithVideoSource,
+    stopCamera,
+    initializePose,
+  };
+}
