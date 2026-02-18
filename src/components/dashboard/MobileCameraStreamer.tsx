@@ -42,6 +42,8 @@ export function MobileCameraStreamer() {
     
     try {
       setError(null);
+      
+      // Get camera stream and assign to video element
       const stream = await navigator.mediaDevices.getUserMedia({
         video: {
           facingMode,
@@ -53,6 +55,15 @@ export function MobileCameraStreamer() {
       
       videoRef.current.srcObject = stream;
       streamRef.current = stream;
+      
+      // Wait for video to be ready before starting pose detection
+      await new Promise<void>((resolve) => {
+        if (videoRef.current!.readyState >= 2) {
+          resolve();
+        } else {
+          videoRef.current!.onloadeddata = () => resolve();
+        }
+      });
       
       await startCamera(videoRef.current, canvasRef.current);
       setIsStreaming(true);
