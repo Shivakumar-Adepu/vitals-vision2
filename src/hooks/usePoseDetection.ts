@@ -30,6 +30,7 @@ export function usePoseDetection(options: UsePoseDetectionOptions = {}) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const poseRef = useRef<Pose | null>(null);
   const cameraRef = useRef<Camera | null>(null);
+  const rafRef = useRef<number | null>(null);
   
   const [isLoading, setIsLoading] = useState(true);
   const [isRunning, setIsRunning] = useState(false);
@@ -263,7 +264,7 @@ export function usePoseDetection(options: UsePoseDetectionOptions = {}) {
     }
   }, [onResults]);
 
-  // Start camera
+  // Start camera - gets user media and processes frames via requestAnimationFrame
   const startCamera = useCallback(async (videoElement: HTMLVideoElement, canvasElement: HTMLCanvasElement) => {
     videoRef.current = videoElement;
     canvasRef.current = canvasElement;
@@ -278,19 +279,45 @@ export function usePoseDetection(options: UsePoseDetectionOptions = {}) {
     }
 
     try {
-      const camera = new Camera(videoElement, {
-        onFrame: async () => {
-          if (poseRef.current && videoElement.readyState >= 2) {
-            await poseRef.current.send({ image: videoElement });
-          }
-        },
-        width: 640,
-        height: 480,
+      // Get camera stream if not already set
+      if (!videoElement.srcObject) {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode: 'environment',
+            width: { ideal: 640 },
+            height: { ideal: 480 },
+          },
+          audio: false,
+        });
+        videoElement.srcObject = stream;
+      }
+
+      // Wait for video to be ready
+      await new Promise<void>((resolve) => {
+        if (videoElement.readyState >= 2) {
+          resolve();
+        } else {
+          videoElement.onloadeddata = () => resolve();
+        }
       });
 
-      cameraRef.current = camera;
-      await camera.start();
+      // Process frames with requestAnimationFrame instead of MediaPipe Camera
+      let processing = false;
+      const processFrame = async () => {
+        if (poseRef.current && videoElement.readyState >= 2 && !processing) {
+          processing = true;
+          try {
+            await poseRef.current.send({ image: videoElement });
+          } catch (e) {
+            console.warn('Frame processing error:', e);
+          }
+          processing = false;
+        }
+        rafRef.current = requestAnimationFrame(processFrame);
+      };
+
       setIsRunning(true);
+      rafRef.current = requestAnimationFrame(processFrame);
     } catch (err) {
       console.error('Failed to start camera:', err);
       setError('Failed to access camera. Please allow camera permissions.');
@@ -330,6 +357,10 @@ export function usePoseDetection(options: UsePoseDetectionOptions = {}) {
 
   // Stop camera
   const stopCamera = useCallback(() => {
+    if (rafRef.current) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
     if (cameraRef.current) {
       cameraRef.current.stop();
       cameraRef.current = null;
