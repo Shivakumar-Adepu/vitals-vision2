@@ -239,7 +239,7 @@ export function usePoseDetection(options: UsePoseDetectionOptions = {}) {
 
       const pose = new Pose({
         locateFile: (file) => {
-          return `https://cdn.jsdelivr.net/npm/@mediapipe/pose/${file}`;
+          return `/mediapipe/pose/${file}`;
         },
       });
 
