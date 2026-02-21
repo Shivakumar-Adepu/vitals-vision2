@@ -5,9 +5,10 @@ import { AlertLog } from '@/components/dashboard/AlertLog';
 import { VitalsChart } from '@/components/dashboard/VitalsChart';
 import { useMockAI } from '@/hooks/useMockAI';
 import { Link } from 'react-router-dom';
-import { Smartphone, ExternalLink, AlertTriangle } from 'lucide-react';
+import { Smartphone, ExternalLink, AlertTriangle, QrCode } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { QRCodeSVG } from 'qrcode.react';
 
 const Index = () => {
   const {
@@ -47,24 +48,35 @@ const Index = () => {
               onFallDetected={handleFallDetected}
             />
             
-            {/* Mobile Camera Link Card */}
+            {/* Mobile Camera QR Code Card */}
             <Card className="bg-secondary/30 border-dashed">
               <CardHeader className="pb-2">
                 <CardTitle className="text-sm font-medium flex items-center gap-2">
-                  <Smartphone className="h-4 w-4 text-primary" />
-                  Use Mobile Phone as Camera
+                  <QrCode className="h-4 w-4 text-primary" />
+                  Connect Mobile Camera
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                <p className="text-xs text-muted-foreground mb-3">
-                  Open the camera page on your mobile phone to use it as a dedicated monitoring camera with real AI pose detection.
-                </p>
-                <Link to="/camera" target="_blank">
-                  <Button variant="outline" size="sm" className="flex items-center gap-2">
-                    <ExternalLink className="h-4 w-4" />
-                    Open Mobile Camera Page
-                  </Button>
-                </Link>
+                <div className="flex items-start gap-4">
+                  <div className="bg-white p-2 rounded-lg shrink-0">
+                    <QRCodeSVG
+                      value={`${window.location.origin}/camera`}
+                      size={120}
+                      level="M"
+                    />
+                  </div>
+                  <div className="flex-1">
+                    <p className="text-xs text-muted-foreground mb-3">
+                      Scan this QR code with your mobile phone to instantly open the camera page for real-time AI pose detection monitoring.
+                    </p>
+                    <Link to="/camera" target="_blank">
+                      <Button variant="outline" size="sm" className="flex items-center gap-2">
+                        <ExternalLink className="h-4 w-4" />
+                        Open Camera Page
+                      </Button>
+                    </Link>
+                  </div>
+                </div>
               </CardContent>
             </Card>
 
