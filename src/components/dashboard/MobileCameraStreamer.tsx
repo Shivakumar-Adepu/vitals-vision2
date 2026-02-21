@@ -24,6 +24,7 @@ export function MobileCameraStreamer() {
   const {
     isLoading,
     isRunning,
+    error: poseError,
     currentPose,
     startCamera,
     stopCamera,
@@ -159,8 +160,8 @@ export function MobileCameraStreamer() {
                     <Video className="h-5 w-5 mr-2" />
                     Start Camera
                   </Button>
-                  {error && (
-                    <p className="text-sm text-destructive mt-4 text-center">{error}</p>
+                  {(error || poseError) && (
+                    <p className="text-sm text-destructive mt-4 text-center">{error || poseError}</p>
                   )}
                 </div>
               )}
