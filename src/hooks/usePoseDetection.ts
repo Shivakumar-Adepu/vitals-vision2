@@ -32,7 +32,7 @@ export function usePoseDetection(options: UsePoseDetectionOptions = {}) {
   const cameraRef = useRef<Camera | null>(null);
   const rafRef = useRef<number | null>(null);
   
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(false);
   const [isRunning, setIsRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [currentPose, setCurrentPose] = useState<PoseDetectionResult>({
