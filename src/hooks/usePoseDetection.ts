@@ -231,6 +231,9 @@ export function usePoseDetection(options: UsePoseDetectionOptions = {}) {
     }
   }, [detectFall, drawSkeleton, onFallDetected, onPoseUpdate]);
 
+  // Detect if running on mobile
+  const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+
   // Initialize MediaPipe Pose
   const initializePose = useCallback(async () => {
     try {
@@ -243,8 +246,9 @@ export function usePoseDetection(options: UsePoseDetectionOptions = {}) {
         },
       });
 
+      // Use lite model (complexity 0) on mobile for faster loading
       pose.setOptions({
-        modelComplexity: 1,
+        modelComplexity: isMobile ? 0 : 1,
         smoothLandmarks: true,
         enableSegmentation: false,
         smoothSegmentation: false,
@@ -253,16 +257,23 @@ export function usePoseDetection(options: UsePoseDetectionOptions = {}) {
       });
 
       pose.onResults(onResults);
-      await pose.initialize();
+
+      // Add timeout for initialization (30s)
+      await Promise.race([
+        pose.initialize(),
+        new Promise((_, reject) =>
+          setTimeout(() => reject(new Error('Model loading timed out. Please refresh and try again.')), 30000)
+        ),
+      ]);
       
       poseRef.current = pose;
       setIsLoading(false);
     } catch (err) {
       console.error('Failed to initialize MediaPipe Pose:', err);
-      setError('Failed to initialize pose detection');
+      setError(err instanceof Error ? err.message : 'Failed to initialize pose detection');
       setIsLoading(false);
     }
-  }, [onResults]);
+  }, [onResults, isMobile]);
 
   // Start camera - gets user media and processes frames via requestAnimationFrame
   const startCamera = useCallback(async (videoElement: HTMLVideoElement, canvasElement: HTMLCanvasElement) => {
