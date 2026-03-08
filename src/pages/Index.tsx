@@ -80,26 +80,7 @@ const Index = () => {
               </CardContent>
             </Card>
 
-            {/* Emergency Alert Log Link */}
-            <Card className="bg-secondary/30 border-dashed">
-              <CardHeader className="pb-2">
-                <CardTitle className="text-sm font-medium flex items-center gap-2">
-                  <AlertTriangle className="h-4 w-4 text-destructive" />
-                  Real-Time Emergency Alert Log
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-xs text-muted-foreground mb-3">
-                  Open the dedicated emergency alert monitoring page with live camera feed, WebSocket alerts, and real-time table.
-                </p>
-                <Link to="/alerts">
-                  <Button variant="outline" size="sm" className="flex items-center gap-2">
-                    <ExternalLink className="h-4 w-4" />
-                    Open Alert Log
-                  </Button>
-                </Link>
-              </CardContent>
-            </Card>
+
 
             <VitalsChart vitals={vitals} currentStatus={currentStatus} />
           </div>
