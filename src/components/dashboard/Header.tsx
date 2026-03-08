@@ -1,4 +1,4 @@
-import { Activity, Shield, Clock, Menu, LogOut, User, Settings, BarChart3, AlertTriangle, Camera, Watch, Home } from 'lucide-react';
+import { Activity, Shield, Clock, Menu, LogOut, User, Settings, BarChart3, AlertTriangle, Watch, Home } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useState, useEffect } from 'react';
@@ -15,7 +15,6 @@ import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 
 const navLinks = [
   { to: '/', label: 'Dashboard', icon: Home },
-  { to: '/camera', label: 'Camera', icon: Camera },
   { to: '/alerts', label: 'Alerts', icon: AlertTriangle },
   { to: '/analytics', label: 'Analytics', icon: BarChart3 },
   { to: '/band-straps', label: 'Band Straps', icon: Watch },
