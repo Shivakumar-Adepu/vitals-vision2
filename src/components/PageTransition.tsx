@@ -5,6 +5,8 @@ interface PageTransitionProps {
   children: ReactNode;
 }
 
+const easeOut: [number, number, number, number] = [0.25, 0.46, 0.45, 0.94];
+
 const pageVariants = {
   initial: {
     opacity: 0,
@@ -15,7 +17,7 @@ const pageVariants = {
     y: 0,
     transition: {
       duration: 0.4,
-      ease: [0.25, 0.46, 0.45, 0.94],
+      ease: easeOut,
       staggerChildren: 0.08,
     },
   },
@@ -24,7 +26,7 @@ const pageVariants = {
     y: -8,
     transition: {
       duration: 0.25,
-      ease: [0.25, 0.46, 0.45, 0.94],
+      ease: easeOut,
     },
   },
 };
@@ -34,7 +36,7 @@ export const staggerItem = {
   animate: {
     opacity: 1,
     y: 0,
-    transition: { duration: 0.4, ease: [0.25, 0.46, 0.45, 0.94] },
+    transition: { duration: 0.4, ease: easeOut },
   },
 };
 
@@ -43,7 +45,7 @@ export const fadeInScale = {
   animate: {
     opacity: 1,
     scale: 1,
-    transition: { duration: 0.35, ease: [0.25, 0.46, 0.45, 0.94] },
+    transition: { duration: 0.35, ease: easeOut },
   },
 };
 
