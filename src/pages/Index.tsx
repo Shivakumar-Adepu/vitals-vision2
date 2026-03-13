@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
-import { Smartphone, Copy, Check, ExternalLink } from 'lucide-react';
+import { Smartphone, Copy, Check, ExternalLink, Sparkles } from 'lucide-react';
 import { Header } from '@/components/dashboard/Header';
 import { StatusCards } from '@/components/dashboard/StatusCards';
 import { LiveCameraFeed } from '@/components/dashboard/LiveCameraFeed';
@@ -38,11 +38,25 @@ const Index = () => {
   };
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen" style={{ background: 'var(--gradient-surface)' }}>
       <Header />
       
-      <main className="container mx-auto px-4 py-6">
-        <section className="mb-6">
+      <main className="container mx-auto px-4 py-8">
+        {/* Welcome Banner */}
+        <div className="mb-8 flex items-center gap-3">
+          <div className="flex items-center gap-2">
+            <Sparkles className="h-5 w-5 text-primary" />
+            <h2 className="text-xl font-bold font-formal gradient-text">
+              Monitoring Dashboard
+            </h2>
+          </div>
+          <div className="h-px flex-1 bg-gradient-to-r from-primary/20 to-transparent" />
+          <Badge variant="outline" className="text-[10px] border-primary/20 text-primary">
+            Live
+          </Badge>
+        </div>
+
+        <section className="mb-8">
           <StatusCards
             patientsMonitored={patientsMonitored}
             activeAlerts={activeAlerts}
@@ -50,8 +64,8 @@ const Index = () => {
           />
         </section>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div className="lg:col-span-2 space-y-6">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+          <div className="lg:col-span-2 space-y-8">
             <LiveCameraFeed 
               currentStatus={currentStatus} 
               onFallDetected={handleFallDetected}
@@ -63,33 +77,36 @@ const Index = () => {
             <AlertLog alerts={alerts} />
 
             {/* Mobile Access QR Card */}
-            <Card>
-              <CardHeader className="pb-2">
+            <Card className="glass-card card-hover border-0 overflow-hidden">
+              <div className="absolute inset-0 bg-gradient-to-br from-primary/5 via-transparent to-accent/5 pointer-events-none" />
+              <CardHeader className="pb-2 relative">
                 <CardTitle className="text-sm font-formal flex items-center gap-2">
-                  <Smartphone className="h-4 w-4 text-primary" />
+                  <div className="p-1.5 rounded-lg bg-primary/10">
+                    <Smartphone className="h-4 w-4 text-primary" />
+                  </div>
                   Mobile Monitoring Access
                 </CardTitle>
               </CardHeader>
-              <CardContent className="space-y-3">
+              <CardContent className="space-y-3 relative">
                 <p className="text-xs text-muted-foreground">
                   Scan to open real-time monitoring on your mobile device
                 </p>
                 <div className="flex items-center gap-4">
-                  <div className="bg-white p-2 rounded-lg">
-                    <QRCodeSVG value={mobileUrl} size={96} />
+                  <div className="bg-card p-3 rounded-xl shadow-sm border border-border/50">
+                    <QRCodeSVG value={mobileUrl} size={88} />
                   </div>
                   <div className="flex-1 space-y-2">
-                    <Badge variant="outline" className="text-[10px]">
-                      <ExternalLink className="h-3 w-3 mr-1" />
+                    <Badge variant="outline" className="text-[10px] border-primary/20">
+                      <ExternalLink className="h-3 w-3 mr-1 text-primary" />
                       /alerts
                     </Badge>
                     <Button
                       variant="outline"
                       size="sm"
-                      className="w-full text-xs gap-1"
+                      className="w-full text-xs gap-1.5 hover:bg-primary/5 hover:border-primary/30 transition-all"
                       onClick={handleCopy}
                     >
-                      {copied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+                      {copied ? <Check className="h-3 w-3 text-success" /> : <Copy className="h-3 w-3" />}
                       {copied ? 'Copied!' : 'Copy Link'}
                     </Button>
                   </div>
@@ -100,16 +117,19 @@ const Index = () => {
         </div>
 
         {/* Real-Time Emergency Alert Monitoring */}
-        <section className="mt-6">
+        <section className="mt-8">
           <EmergencyAlertLog />
         </section>
 
-        <footer className="mt-8 text-center">
-          <p className="text-xs text-muted-foreground font-formal">
-            Vitals-Vision AI — Non-invasive monitoring system for Golden Hour emergency response
-          </p>
-          <p className="text-xs text-muted-foreground mt-1">
-            MediaPipe AI Pose Detection • Privacy-preserving skeleton mapping • Real-time vital signs analysis
+        <footer className="mt-12 text-center pb-6">
+          <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-card/60 backdrop-blur-sm border border-border/30">
+            <div className="w-1.5 h-1.5 rounded-full bg-success animate-status-pulse" />
+            <p className="text-xs text-muted-foreground font-formal">
+              Vitals-Vision AI — Non-invasive monitoring for Golden Hour response
+            </p>
+          </div>
+          <p className="text-[10px] text-muted-foreground/60 mt-2">
+            MediaPipe AI Pose Detection • Privacy-preserving skeleton mapping • Real-time vital signs
           </p>
         </footer>
       </main>
