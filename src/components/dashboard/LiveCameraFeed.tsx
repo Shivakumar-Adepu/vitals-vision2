@@ -141,7 +141,7 @@ export function LiveCameraFeed({
               'absolute inset-0 w-full h-full object-cover',
               showVideo ? 'opacity-30' : 'opacity-0'
             )}
-            autoPlay
+            autoPlay={false}
             playsInline
             muted
           />

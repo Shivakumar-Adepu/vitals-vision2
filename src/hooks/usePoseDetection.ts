@@ -301,7 +301,12 @@ export function usePoseDetection(options: UsePoseDetectionOptions = {}) {
           audio: false,
         });
         videoElement.srcObject = stream;
+        videoElement.muted = true;
+        videoElement.playsInline = true;
       }
+
+      // Explicitly play after user gesture
+      await videoElement.play().catch(e => console.warn('Video play failed:', e));
 
       // Wait for video to be ready
       await new Promise<void>((resolve) => {
