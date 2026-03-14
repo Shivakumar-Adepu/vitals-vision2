@@ -10,18 +10,27 @@ export interface BLEDevice {
   lastUpdated: Date;
 }
 
+// Web Bluetooth types for environments without lib.dom bluetooth typings
+declare global {
+  interface Navigator {
+    bluetooth?: {
+      requestDevice(options: any): Promise<any>;
+    };
+  }
+}
+
 export function useBluetooth() {
   const [devices, setDevices] = useState<BLEDevice[]>([]);
   const [isScanning, setIsScanning] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const serversRef = useRef<Map<string, BluetoothRemoteGATTServer>>(new Map());
-  const characteristicsRef = useRef<Map<string, BluetoothRemoteGATTCharacteristic>>(new Map());
+  const serversRef = useRef<Map<string, any>>(new Map());
+  const characteristicsRef = useRef<Map<string, any>>(new Map());
 
   const isSupported = typeof navigator !== 'undefined' && 'bluetooth' in navigator;
 
   const scanForDevices = useCallback(async () => {
-    if (!isSupported) {
-      setError('Web Bluetooth is not supported in this browser. Use Chrome or Edge.');
+    if (!isSupported || !navigator.bluetooth) {
+      setError('Web Bluetooth is not supported in this browser. Use Chrome or Edge on desktop.');
       return;
     }
 
@@ -71,7 +80,7 @@ export function useBluetooth() {
 
         await hrChar.startNotifications();
         hrChar.addEventListener('characteristicvaluechanged', (event: Event) => {
-          const target = event.target as BluetoothRemoteGATTCharacteristic;
+          const target = event.target as any;
           const value = target.value;
           if (!value) return;
 
