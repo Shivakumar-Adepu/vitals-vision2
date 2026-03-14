@@ -137,10 +137,7 @@ export function LiveCameraFeed({
           {/* Hidden video element for camera input */}
           <video
             ref={videoRef}
-            className={cn(
-              'absolute inset-0 w-full h-full object-cover',
-              showVideo ? 'opacity-30' : 'opacity-0'
-            )}
+            className="absolute inset-0 w-full h-full object-cover opacity-0 pointer-events-none"
             autoPlay={false}
             playsInline
             muted

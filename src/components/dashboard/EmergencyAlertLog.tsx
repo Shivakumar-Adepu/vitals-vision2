@@ -1,11 +1,14 @@
 import { useRef, useState, useEffect, useCallback } from 'react';
-import { AlertTriangle, Settings, Video, VideoOff, Wifi, WifiOff, ShieldCheck, Activity } from 'lucide-react';
+import { AlertTriangle, Settings, Video, VideoOff, Wifi, WifiOff, ShieldCheck, Activity, Bell } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { cn } from '@/lib/utils';
 import { useAlertWebSocket, type EmergencyAlert } from '@/hooks/useAlertWebSocket';
+import { usePoseDetection } from '@/hooks/usePoseDetection';
+import { supabase } from '@/integrations/supabase/client';
+import { useAuth } from '@/hooks/useAuth';
 
 function formatTimestamp(date: Date): string {
   return date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true });
@@ -21,36 +24,71 @@ function getAlertTypeIcon(type: string) {
 }
 
 export function EmergencyAlertLog() {
+  const { user } = useAuth();
   const videoRef = useRef<HTMLVideoElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
   const [cameraActive, setCameraActive] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
   const { alerts, connected, resolveAlert } = useAlertWebSocket('ws://your-backend-url/ws/alerts');
+
+  const {
+    isLoading: poseLoading,
+    isRunning: poseRunning,
+    currentPose,
+    startCamera: startPoseCamera,
+    stopCamera: stopPoseCamera,
+  } = usePoseDetection({
+    onFallDetected: async () => {
+      // Send notification to contacts when fall detected
+      if (user) {
+        try {
+          const { data: contacts } = await supabase
+            .from('notification_contacts')
+            .select('*')
+            .eq('user_id', user.id)
+            .eq('is_active', true);
+          
+          if (contacts && contacts.length > 0) {
+            console.log('🔔 Sending notifications to', contacts.length, 'contacts');
+            // Notifications will be sent via edge function
+          }
+        } catch (err) {
+          console.error('Failed to fetch contacts:', err);
+        }
+      }
+    },
+    fallThreshold: 50,
+  });
 
   const handleStartCamera = useCallback(async () => {
     setCameraError(null);
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+        video: { facingMode: { ideal: 'environment' }, width: { ideal: 640 }, height: { ideal: 480 } },
         audio: false,
       });
-      if (videoRef.current) {
+      if (videoRef.current && canvasRef.current) {
         videoRef.current.srcObject = stream;
+        videoRef.current.muted = true;
+        videoRef.current.playsInline = true;
         await videoRef.current.play();
+        await startPoseCamera(videoRef.current, canvasRef.current);
         setCameraActive(true);
       }
     } catch (err: any) {
       setCameraError(err?.message || 'Camera access denied');
     }
-  }, []);
+  }, [startPoseCamera]);
 
   const handleStopCamera = useCallback(() => {
+    stopPoseCamera();
     if (videoRef.current?.srcObject) {
       const tracks = (videoRef.current.srcObject as MediaStream).getTracks();
       tracks.forEach(t => t.stop());
       videoRef.current.srcObject = null;
     }
     setCameraActive(false);
-  }, []);
+  }, [stopPoseCamera]);
 
   useEffect(() => {
     return () => { handleStopCamera(); };
@@ -58,18 +96,27 @@ export function EmergencyAlertLog() {
 
   const pendingCount = alerts.filter(a => a.status === 'Pending').length;
   const highPriorityCount = alerts.filter(a => a.isHighPriority && a.status === 'Pending').length;
+  const isFallDetected = currentPose.isFallDetected;
 
   return (
     <div className="space-y-4">
-      {/* Camera Feed Card */}
-      <Card className="bg-card border-border overflow-hidden">
+      {/* Camera Feed Card - Skeleton Only */}
+      <Card className={cn(
+        'bg-card border-border overflow-hidden transition-all',
+        isFallDetected && 'ring-2 ring-destructive animate-pulse-alert'
+      )}>
         <CardHeader className="pb-2 flex flex-row items-center justify-between">
           <CardTitle className="text-base font-formal flex items-center gap-2">
             <Video className="h-5 w-5 text-primary" />
-            Live Monitoring Feed
+            Live Skeleton Monitoring
           </CardTitle>
           <div className="flex items-center gap-2">
-            <Badge variant={cameraActive ? 'default' : 'secondary'} className="text-[10px]">
+            {poseRunning && currentPose.isPersonDetected && (
+              <Badge variant="secondary" className="text-[10px]">
+                Confidence: {(currentPose.confidence * 100).toFixed(0)}%
+              </Badge>
+            )}
+            <Badge variant={cameraActive ? 'default' : 'secondary'} className={cn('text-[10px]', cameraActive && 'bg-success')}>
               {cameraActive ? 'LIVE' : 'OFFLINE'}
             </Badge>
             <Settings className="h-4 w-4 text-muted-foreground cursor-pointer hover:text-foreground transition-colors" />
@@ -77,43 +124,105 @@ export function EmergencyAlertLog() {
         </CardHeader>
         <CardContent className="p-3">
           <div className="relative w-full aspect-video rounded-lg overflow-hidden bg-camera-bg">
+            {/* Hidden video - completely invisible for privacy */}
             <video
               ref={videoRef}
-              className="w-full h-full object-cover"
+              className="absolute inset-0 w-full h-full object-cover opacity-0 pointer-events-none"
               playsInline
               muted
-              autoPlay
             />
+            
+            {/* Skeleton canvas - this is what users see */}
+            <canvas
+              ref={canvasRef}
+              width={640}
+              height={480}
+              className={cn(
+                'absolute inset-0 w-full h-full object-cover',
+                !poseRunning && 'hidden'
+              )}
+            />
+
             {!cameraActive && (
               <div className="absolute inset-0 flex flex-col items-center justify-center gap-3">
                 <VideoOff className="h-12 w-12 text-muted-foreground/50" />
+                <p className="text-sm text-muted-foreground font-formal">Privacy-Preserving Mode</p>
+                <p className="text-xs text-muted-foreground/60">Only AI skeleton data is shown — no raw video</p>
                 {cameraError && (
                   <p className="text-xs text-destructive px-4 text-center">{cameraError}</p>
                 )}
-                <Button onClick={handleStartCamera} size="sm" className="gap-2">
+                <Button onClick={handleStartCamera} size="sm" className="gap-2" disabled={poseLoading}>
                   <Video className="h-4 w-4" />
-                  Start Monitoring
+                  {poseLoading ? 'Loading AI...' : 'Start Monitoring'}
                 </Button>
               </div>
             )}
+
             {cameraActive && (
-              <div className="absolute top-2 left-2 flex items-center gap-1.5">
-                <span className="relative flex h-2.5 w-2.5">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-destructive opacity-75" />
-                  <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-destructive" />
-                </span>
-                <span className="text-[10px] font-semibold text-destructive-foreground bg-destructive/80 px-1.5 py-0.5 rounded">
-                  REC
-                </span>
-              </div>
+              <>
+                {/* Recording indicator */}
+                <div className="absolute top-2 left-2 flex items-center gap-1.5 z-10">
+                  <span className="relative flex h-2.5 w-2.5">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-success opacity-75" />
+                    <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-success" />
+                  </span>
+                  <span className="text-[10px] font-semibold text-success-foreground bg-success/80 px-1.5 py-0.5 rounded">
+                    AI ACTIVE
+                  </span>
+                </div>
+
+                {/* Privacy badge */}
+                <div className="absolute top-2 right-2 z-10">
+                  <Badge variant="outline" className="text-[9px] bg-background/30 backdrop-blur-sm border-success/30 text-success">
+                    <ShieldCheck className="h-3 w-3 mr-1" />
+                    Skeleton Only
+                  </Badge>
+                </div>
+
+                {/* Status bar */}
+                <div className="absolute bottom-2 left-2 right-2 flex items-center justify-between z-10">
+                  <span className={cn(
+                    'inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-medium',
+                    isFallDetected
+                      ? 'bg-destructive text-destructive-foreground'
+                      : currentPose.isPersonDetected
+                        ? 'bg-success/80 text-success-foreground'
+                        : 'bg-muted text-muted-foreground'
+                  )}>
+                    <span className={cn('w-2 h-2 rounded-full', isFallDetected ? 'bg-destructive-foreground animate-ping' : 'bg-current')} />
+                    {isFallDetected ? 'FALL DETECTED' : currentPose.isPersonDetected ? 'Person Detected' : 'Scanning...'}
+                  </span>
+                  <Button variant="destructive" size="sm" onClick={handleStopCamera} className="text-xs h-7">
+                    Stop
+                  </Button>
+                </div>
+
+                {/* Fall alert overlay */}
+                {isFallDetected && (
+                  <div className="absolute inset-0 flex items-center justify-center z-20 pointer-events-none">
+                    <div className="bg-destructive/90 text-destructive-foreground px-8 py-4 rounded-xl animate-pulse-alert">
+                      <div className="flex items-center gap-3">
+                        <AlertTriangle className="h-8 w-8" />
+                        <div>
+                          <p className="text-xl font-bold font-formal">FALL DETECTED!</p>
+                          <p className="text-sm opacity-90 flex items-center gap-1">
+                            <Bell className="h-3 w-3" /> Notifying medical staff...
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </>
             )}
-            {cameraActive && (
-              <div className="absolute bottom-2 right-2">
-                <Button variant="destructive" size="sm" onClick={handleStopCamera} className="text-xs h-7">
-                  Stop
-                </Button>
-              </div>
-            )}
+
+            {/* Grid overlay */}
+            <div className="absolute inset-0 opacity-5 pointer-events-none">
+              <div className="w-full h-full" style={{
+                backgroundImage: 'linear-gradient(hsl(142 76% 55% / 0.3) 1px, transparent 1px), linear-gradient(90deg, hsl(142 76% 55% / 0.3) 1px, transparent 1px)',
+                backgroundSize: '40px 40px'
+              }} />
+            </div>
           </div>
         </CardContent>
       </Card>

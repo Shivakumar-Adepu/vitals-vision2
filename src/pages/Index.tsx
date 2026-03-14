@@ -1,16 +1,14 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
-import { QRCodeSVG } from 'qrcode.react';
-import { Smartphone, Copy, Check, ExternalLink, Sparkles } from 'lucide-react';
+import { Sparkles } from 'lucide-react';
 import { Header } from '@/components/dashboard/Header';
 import { StatusCards } from '@/components/dashboard/StatusCards';
 import { LiveCameraFeed } from '@/components/dashboard/LiveCameraFeed';
 import { AlertLog } from '@/components/dashboard/AlertLog';
 import { VitalsChart } from '@/components/dashboard/VitalsChart';
+import { QRScanner } from '@/components/dashboard/QRScanner';
 import { EmergencyAlertLog } from '@/components/dashboard/EmergencyAlertLog';
 import { useMockAI } from '@/hooks/useMockAI';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { PageTransition, staggerItem } from '@/components/PageTransition';
 
@@ -25,18 +23,12 @@ const Index = () => {
     addAlert,
   } = useMockAI();
 
-  const [copied, setCopied] = useState(false);
-
   const handleFallDetected = () => {
     addAlert('fall');
   };
 
-  const mobileUrl = `${window.location.origin}/alerts`;
-
-  const handleCopy = () => {
-    navigator.clipboard.writeText(mobileUrl);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+  const handleDeviceConnected = (url: string) => {
+    console.log('Mobile device connected:', url);
   };
 
   return (
@@ -73,49 +65,15 @@ const Index = () => {
                 currentStatus={currentStatus} 
                 onFallDetected={handleFallDetected}
               />
+              
+              {/* QR Scanner above Vitals */}
+              <QRScanner onDeviceConnected={handleDeviceConnected} />
+              
               <VitalsChart vitals={vitals} currentStatus={currentStatus} />
             </motion.div>
 
             <motion.div variants={staggerItem} className="lg:col-span-1 space-y-6">
               <AlertLog alerts={alerts} />
-
-              {/* Mobile Access QR Card */}
-              <Card className="glass-card card-hover border-0 overflow-hidden relative">
-                <div className="absolute inset-0 bg-gradient-to-br from-primary/5 via-transparent to-accent/5 pointer-events-none" />
-                <CardHeader className="pb-2 relative">
-                  <CardTitle className="text-sm font-formal flex items-center gap-2">
-                    <div className="p-1.5 rounded-lg bg-primary/10">
-                      <Smartphone className="h-4 w-4 text-primary" />
-                    </div>
-                    Mobile Monitoring Access
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-3 relative">
-                  <p className="text-xs text-muted-foreground">
-                    Scan to open real-time monitoring on your mobile device
-                  </p>
-                  <div className="flex items-center gap-4">
-                    <div className="bg-card p-3 rounded-xl shadow-sm border border-border/50">
-                      <QRCodeSVG value={mobileUrl} size={88} />
-                    </div>
-                    <div className="flex-1 space-y-2">
-                      <Badge variant="outline" className="text-[10px] border-primary/20">
-                        <ExternalLink className="h-3 w-3 mr-1 text-primary" />
-                        /alerts
-                      </Badge>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="w-full text-xs gap-1.5 hover:bg-primary/5 hover:border-primary/30 transition-all"
-                        onClick={handleCopy}
-                      >
-                        {copied ? <Check className="h-3 w-3 text-success" /> : <Copy className="h-3 w-3" />}
-                        {copied ? 'Copied!' : 'Copy Link'}
-                      </Button>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
             </motion.div>
           </div>
 
