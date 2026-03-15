@@ -49,7 +49,7 @@ export function EmergencyAlertLog() {
           is_high_priority: true,
           status: 'Pending',
           patient_id: 'Live camera stream',
-        } as never);
+        });
 
         const { data: contacts } = await supabase
           .from('notification_contacts')
