@@ -120,10 +120,18 @@ export function EmergencyAlertLog() {
             Live Skeleton Monitoring
           </CardTitle>
           <div className="flex items-center gap-2">
-            {poseRunning && currentPose.isPersonDetected && (
-              <Badge variant="secondary" className="text-[10px]">
-                Confidence: {(currentPose.confidence * 100).toFixed(0)}%
-              </Badge>
+            {poseRunning && (
+              <>
+                <Badge variant="secondary" className="text-[10px]">
+                  Confidence {(currentPose.confidence * 100).toFixed(0)}%
+                </Badge>
+                <Badge variant="secondary" className="text-[10px]">
+                  Movement {(currentPose.movementScore * 100).toFixed(0)}%
+                </Badge>
+                <Badge variant="secondary" className="text-[10px]">
+                  Torso {currentPose.torsoAngle.toFixed(0)}°
+                </Badge>
+              </>
             )}
             <Badge variant={cameraActive ? 'default' : 'secondary'} className={cn('text-[10px]', cameraActive && 'bg-success')}>
               {cameraActive ? 'LIVE' : 'OFFLINE'}
