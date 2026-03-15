@@ -1,7 +1,16 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
-import { Pose, Results, POSE_CONNECTIONS } from '@mediapipe/pose';
-import { Camera } from '@mediapipe/camera_utils';
-import { drawConnectors, drawLandmarks } from '@mediapipe/drawing_utils';
+import * as mpPose from '@mediapipe/pose';
+import type { Results } from '@mediapipe/pose';
+
+const POSE_CONNECTIONS = (mpPose as any).POSE_CONNECTIONS as Array<[number, number]>;
+
+type PoseInstance = {
+  setOptions: (options: Record<string, unknown>) => void;
+  onResults: (callback: (results: Results) => void) => void;
+  initialize: () => Promise<void>;
+  send: (input: { image: HTMLVideoElement }) => Promise<void>;
+  close: () => void;
+};
 
 export interface PoseLandmark {
   x: number;
@@ -15,6 +24,8 @@ export interface PoseDetectionResult {
   isFallDetected: boolean;
   isPersonDetected: boolean;
   confidence: number;
+  movementScore: number;
+  torsoAngle: number;
 }
 
 interface UsePoseDetectionOptions {
@@ -25,13 +36,13 @@ interface UsePoseDetectionOptions {
 
 export function usePoseDetection(options: UsePoseDetectionOptions = {}) {
   const { onFallDetected, onPoseUpdate, fallThreshold = 45 } = options;
-  
+
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const poseRef = useRef<Pose | null>(null);
-  const cameraRef = useRef<Camera | null>(null);
+  const poseRef = useRef<PoseInstance | null>(null);
   const rafRef = useRef<number | null>(null);
-  
+  const previousLandmarksRef = useRef<PoseLandmark[] | null>(null);
+
   const [isLoading, setIsLoading] = useState(false);
   const [isRunning, setIsRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -40,23 +51,21 @@ export function usePoseDetection(options: UsePoseDetectionOptions = {}) {
     isFallDetected: false,
     isPersonDetected: false,
     confidence: 0,
+    movementScore: 0,
+    torsoAngle: 0,
   });
-  
+
   const fallDetectedRef = useRef(false);
   const lastFallTimeRef = useRef(0);
 
-  // Calculate if person has fallen based on body orientation
-  const detectFall = useCallback((landmarks: PoseLandmark[]): boolean => {
-    if (!landmarks || landmarks.length < 33) return false;
+  const calculateTorsoAngle = useCallback((landmarks: PoseLandmark[]): number => {
+    if (!landmarks || landmarks.length < 33) return 0;
 
-    // Key landmarks for fall detection
     const leftShoulder = landmarks[11];
     const rightShoulder = landmarks[12];
     const leftHip = landmarks[23];
     const rightHip = landmarks[24];
-    const nose = landmarks[0];
 
-    // Check visibility
     const visibilityThreshold = 0.5;
     if (
       (leftShoulder.visibility || 0) < visibilityThreshold ||
@@ -64,10 +73,9 @@ export function usePoseDetection(options: UsePoseDetectionOptions = {}) {
       (leftHip.visibility || 0) < visibilityThreshold ||
       (rightHip.visibility || 0) < visibilityThreshold
     ) {
-      return false;
+      return 0;
     }
 
-    // Calculate mid-points
     const midShoulder = {
       x: (leftShoulder.x + rightShoulder.x) / 2,
       y: (leftShoulder.y + rightShoulder.y) / 2,
@@ -77,20 +85,43 @@ export function usePoseDetection(options: UsePoseDetectionOptions = {}) {
       y: (leftHip.y + rightHip.y) / 2,
     };
 
-    // Calculate the angle of the torso from vertical
     const dx = midShoulder.x - midHip.x;
     const dy = midShoulder.y - midHip.y;
-    const torsoAngle = Math.abs(Math.atan2(dx, -dy) * (180 / Math.PI));
+    return Math.abs(Math.atan2(dx, -dy) * (180 / Math.PI));
+  }, []);
 
-    // Fall detection criteria:
-    // 1. Torso is nearly horizontal (angle > threshold)
-    // 2. Shoulders are lower than normal standing position (y > 0.6)
+  const calculateMovementScore = useCallback((landmarks: PoseLandmark[]): number => {
+    const previous = previousLandmarksRef.current;
+    previousLandmarksRef.current = landmarks;
+
+    if (!previous || previous.length !== landmarks.length) {
+      return 0;
+    }
+
+    const totalDelta = landmarks.reduce((sum, landmark, index) => {
+      const prev = previous[index];
+      const dx = landmark.x - prev.x;
+      const dy = landmark.y - prev.y;
+      return sum + Math.sqrt(dx * dx + dy * dy);
+    }, 0);
+
+    return Math.min(totalDelta / landmarks.length * 10, 1);
+  }, []);
+
+  // Calculate if person has fallen based on body orientation
+  const detectFall = useCallback((landmarks: PoseLandmark[]): boolean => {
+    if (!landmarks || landmarks.length < 33) return false;
+
+    const nose = landmarks[0];
+    const torsoAngle = calculateTorsoAngle(landmarks);
+    const midShoulderY = (landmarks[11].y + landmarks[12].y) / 2;
+
     const isTorsoHorizontal = torsoAngle > fallThreshold;
-    const isShouldersLow = midShoulder.y > 0.55;
+    const isShouldersLow = midShoulderY > 0.55;
     const isNoseLow = nose.y > 0.6;
 
     return isTorsoHorizontal && (isShouldersLow || isNoseLow);
-  }, [fallThreshold]);
+  }, [calculateTorsoAngle, fallThreshold]);
 
   // Draw skeleton on canvas
   const drawSkeleton = useCallback((
@@ -168,30 +199,28 @@ export function usePoseDetection(options: UsePoseDetectionOptions = {}) {
     const ctx = canvasRef.current.getContext('2d');
     if (!ctx) return;
 
-    const isPersonDetected = results.poseLandmarks && results.poseLandmarks.length > 0;
+    const isPersonDetected = !!results.poseLandmarks?.length;
     let isFallDetected = false;
     let confidence = 0;
+    let movementScore = 0;
+    let torsoAngle = 0;
 
     if (isPersonDetected && results.poseLandmarks) {
       const landmarks = results.poseLandmarks as PoseLandmark[];
-      
-      // Calculate average visibility as confidence
+
       confidence = landmarks.reduce((sum, lm) => sum + (lm.visibility || 0), 0) / landmarks.length;
-      
-      // Detect fall
+      movementScore = calculateMovementScore(landmarks);
+      torsoAngle = calculateTorsoAngle(landmarks);
       isFallDetected = detectFall(landmarks);
-      
-      // Draw skeleton
+
       drawSkeleton(ctx, landmarks, isFallDetected);
 
-      // Trigger fall callback (with debounce)
       const now = Date.now();
       if (isFallDetected && !fallDetectedRef.current && now - lastFallTimeRef.current > 5000) {
         fallDetectedRef.current = true;
         lastFallTimeRef.current = now;
         onFallDetected?.();
-        
-        // Reset after 3 seconds
+
         setTimeout(() => {
           fallDetectedRef.current = false;
         }, 3000);
@@ -204,18 +233,20 @@ export function usePoseDetection(options: UsePoseDetectionOptions = {}) {
         isFallDetected,
         isPersonDetected: true,
         confidence,
+        movementScore,
+        torsoAngle,
       };
-      
+
       setCurrentPose(result);
       onPoseUpdate?.(result);
     } else {
-      // No person detected - show empty canvas with message
+      previousLandmarksRef.current = null;
       ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
       ctx.fillStyle = 'rgba(30, 41, 59, 0.9)';
       ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
-      
+
       ctx.fillStyle = '#94a3b8';
-      ctx.font = '16px Inter, sans-serif';
+      ctx.font = '16px Times New Roman, serif';
       ctx.textAlign = 'center';
       ctx.fillText('No person detected', ctx.canvas.width / 2, ctx.canvas.height / 2);
 
@@ -224,12 +255,14 @@ export function usePoseDetection(options: UsePoseDetectionOptions = {}) {
         isFallDetected: false,
         isPersonDetected: false,
         confidence: 0,
+        movementScore: 0,
+        torsoAngle: 0,
       };
-      
+
       setCurrentPose(result);
       onPoseUpdate?.(result);
     }
-  }, [detectFall, drawSkeleton, onFallDetected, onPoseUpdate]);
+  }, [calculateMovementScore, calculateTorsoAngle, detectFall, drawSkeleton, onFallDetected, onPoseUpdate]);
 
   // Detect if running on mobile
   const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
@@ -240,13 +273,19 @@ export function usePoseDetection(options: UsePoseDetectionOptions = {}) {
       setIsLoading(true);
       setError(null);
 
-      const pose = new Pose({
-        locateFile: (file) => {
-          return `/mediapipe/pose/${file}`;
-        },
-      });
+      const PoseCtor =
+        (mpPose as any).Pose ??
+        (mpPose as any).default?.Pose ??
+        (mpPose as any).default;
 
-      // Use lite model (complexity 0) on mobile for faster loading
+      if (typeof PoseCtor !== 'function') {
+        throw new Error('MediaPipe Pose failed to load. Please refresh and try again.');
+      }
+
+      const pose = new PoseCtor({
+        locateFile: (file: string) => `/mediapipe/pose/${file}`,
+      }) as PoseInstance;
+
       pose.setOptions({
         modelComplexity: isMobile ? 0 : 1,
         smoothLandmarks: true,
@@ -258,14 +297,13 @@ export function usePoseDetection(options: UsePoseDetectionOptions = {}) {
 
       pose.onResults(onResults);
 
-      // Add timeout for initialization (30s)
       await Promise.race([
         pose.initialize(),
         new Promise((_, reject) =>
           setTimeout(() => reject(new Error('Model loading timed out. Please refresh and try again.')), 30000)
         ),
       ]);
-      
+
       poseRef.current = pose;
       setIsLoading(false);
     } catch (err) {
@@ -377,10 +415,7 @@ export function usePoseDetection(options: UsePoseDetectionOptions = {}) {
       cancelAnimationFrame(rafRef.current);
       rafRef.current = null;
     }
-    if (cameraRef.current) {
-      cameraRef.current.stop();
-      cameraRef.current = null;
-    }
+    previousLandmarksRef.current = null;
     setIsRunning(false);
   }, []);
 

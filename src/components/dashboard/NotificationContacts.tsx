@@ -239,7 +239,7 @@ export function NotificationContacts() {
         )}
 
         <p className="text-[10px] text-muted-foreground/60 text-center">
-          Active contacts receive instant email & SMS notifications when alerts are detected
+          Active contacts receive instant email and in-app alert notifications when detections are triggered
         </p>
       </CardContent>
     </Card>

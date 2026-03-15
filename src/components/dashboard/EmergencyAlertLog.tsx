@@ -29,7 +29,7 @@ export function EmergencyAlertLog() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [cameraActive, setCameraActive] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
-  const { alerts, connected, resolveAlert } = useAlertWebSocket('ws://your-backend-url/ws/alerts');
+  const { alerts, connected, resolveAlert } = useAlertWebSocket('');
 
   const {
     isLoading: poseLoading,
@@ -39,22 +39,31 @@ export function EmergencyAlertLog() {
     stopCamera: stopPoseCamera,
   } = usePoseDetection({
     onFallDetected: async () => {
-      // Send notification to contacts when fall detected
-      if (user) {
-        try {
-          const { data: contacts } = await supabase
-            .from('notification_contacts')
-            .select('*')
-            .eq('user_id', user.id)
-            .eq('is_active', true);
-          
-          if (contacts && contacts.length > 0) {
-            console.log('🔔 Sending notifications to', contacts.length, 'contacts');
-            // Notifications will be sent via edge function
-          }
-        } catch (err) {
-          console.error('Failed to fetch contacts:', err);
+      if (!user) return;
+
+      try {
+        await supabase.from('alert_logs').insert({
+          user_id: user.id,
+          alert_type: 'Fall',
+          confidence: Math.max(currentPose.confidence, 0.85),
+          is_high_priority: true,
+          status: 'Pending',
+          patient_id: 'Live camera stream',
+        });
+
+        const { data: contacts } = await supabase
+          .from('notification_contacts')
+          .select('name, email, phone')
+          .eq('user_id', user.id)
+          .eq('is_active', true);
+
+        if (contacts?.length && 'Notification' in window && Notification.permission === 'granted') {
+          new Notification('Emergency detection', {
+            body: `Fall alert detected. ${contacts.length} contact(s) configured for email routing.`,
+          });
         }
+      } catch (err) {
+        console.error('Failed to persist alert or load contacts:', err);
       }
     },
     fallThreshold: 50,
@@ -111,10 +120,18 @@ export function EmergencyAlertLog() {
             Live Skeleton Monitoring
           </CardTitle>
           <div className="flex items-center gap-2">
-            {poseRunning && currentPose.isPersonDetected && (
-              <Badge variant="secondary" className="text-[10px]">
-                Confidence: {(currentPose.confidence * 100).toFixed(0)}%
-              </Badge>
+            {poseRunning && (
+              <>
+                <Badge variant="secondary" className="text-[10px]">
+                  Confidence {(currentPose.confidence * 100).toFixed(0)}%
+                </Badge>
+                <Badge variant="secondary" className="text-[10px]">
+                  Movement {(currentPose.movementScore * 100).toFixed(0)}%
+                </Badge>
+                <Badge variant="secondary" className="text-[10px]">
+                  Torso {currentPose.torsoAngle.toFixed(0)}°
+                </Badge>
+              </>
             )}
             <Badge variant={cameraActive ? 'default' : 'secondary'} className={cn('text-[10px]', cameraActive && 'bg-success')}>
               {cameraActive ? 'LIVE' : 'OFFLINE'}
