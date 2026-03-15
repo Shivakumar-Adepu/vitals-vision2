@@ -14,6 +14,7 @@ import Landing from "./pages/Landing";
 import Analytics from "./pages/Analytics";
 import Settings from "./pages/Settings";
 import BandStraps from "./pages/BandStraps";
+import MobileCamera from "./pages/MobileCamera";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -28,6 +29,7 @@ function AnimatedRoutes() {
         <Route path="/landing" element={<Landing />} />
         <Route path="/auth" element={<Auth />} />
         <Route path="/reset-password" element={<ResetPassword />} />
+        <Route path="/mobile-camera" element={<MobileCamera />} />
 
         {/* Protected routes */}
         <Route path="/" element={<ProtectedRoute><Index /></ProtectedRoute>} />

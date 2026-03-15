@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Sparkles } from 'lucide-react';
 import { Header } from '@/components/dashboard/Header';
@@ -9,6 +9,7 @@ import { VitalsChart } from '@/components/dashboard/VitalsChart';
 import { QRScanner } from '@/components/dashboard/QRScanner';
 import { EmergencyAlertLog } from '@/components/dashboard/EmergencyAlertLog';
 import { useMockAI } from '@/hooks/useMockAI';
+import { useSkeletonHost } from '@/hooks/useRealtimeSkeletonStream';
 import { Badge } from '@/components/ui/badge';
 import { PageTransition, staggerItem } from '@/components/PageTransition';
 
@@ -23,21 +24,32 @@ const Index = () => {
     addAlert,
   } = useMockAI();
 
+  const [mobileSessionId] = useState(() => {
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+      return crypto.randomUUID().replace(/-/g, '').slice(0, 10).toUpperCase();
+    }
+    return Math.random().toString(36).slice(2, 12).toUpperCase();
+  });
+
+  const mobileUrl = useMemo(() => {
+    if (typeof window === 'undefined') {
+      return `/mobile-camera?session=${mobileSessionId}`;
+    }
+    return `${window.location.origin}/mobile-camera?session=${mobileSessionId}`;
+  }, [mobileSessionId]);
+
+  const { remotePose, isMobileConnected, lastSeenAt } = useSkeletonHost(mobileSessionId);
+
   const handleFallDetected = () => {
     addAlert('fall');
-  };
-
-  const handleDeviceConnected = (url: string) => {
-    console.log('Mobile device connected:', url);
   };
 
   return (
     <div className="min-h-screen" style={{ background: 'var(--gradient-surface)' }}>
       <Header />
-      
+
       <PageTransition>
         <main className="container mx-auto px-4 py-8">
-          {/* Welcome Banner */}
           <motion.div variants={staggerItem} className="mb-8 flex items-center gap-3">
             <div className="flex items-center gap-2">
               <Sparkles className="h-5 w-5 text-primary" />
@@ -61,14 +73,20 @@ const Index = () => {
 
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
             <motion.div variants={staggerItem} className="lg:col-span-2 space-y-8">
-              <LiveCameraFeed 
-                currentStatus={currentStatus} 
+              <LiveCameraFeed
+                currentStatus={currentStatus}
                 onFallDetected={handleFallDetected}
+                remotePose={remotePose ?? undefined}
+                mobileConnected={isMobileConnected}
               />
-              
-              {/* QR Scanner above Vitals */}
-              <QRScanner onDeviceConnected={handleDeviceConnected} />
-              
+
+              <QRScanner
+                sessionId={mobileSessionId}
+                mobileUrl={mobileUrl}
+                isMobileConnected={isMobileConnected}
+                lastSeenAt={lastSeenAt}
+              />
+
               <VitalsChart vitals={vitals} currentStatus={currentStatus} />
             </motion.div>
 
@@ -77,7 +95,6 @@ const Index = () => {
             </motion.div>
           </div>
 
-          {/* Real-Time Emergency Alert Monitoring */}
           <motion.section variants={staggerItem} className="mt-8">
             <EmergencyAlertLog />
           </motion.section>
