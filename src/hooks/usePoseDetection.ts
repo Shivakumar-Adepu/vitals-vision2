@@ -199,30 +199,28 @@ export function usePoseDetection(options: UsePoseDetectionOptions = {}) {
     const ctx = canvasRef.current.getContext('2d');
     if (!ctx) return;
 
-    const isPersonDetected = results.poseLandmarks && results.poseLandmarks.length > 0;
+    const isPersonDetected = !!results.poseLandmarks?.length;
     let isFallDetected = false;
     let confidence = 0;
+    let movementScore = 0;
+    let torsoAngle = 0;
 
     if (isPersonDetected && results.poseLandmarks) {
       const landmarks = results.poseLandmarks as PoseLandmark[];
-      
-      // Calculate average visibility as confidence
+
       confidence = landmarks.reduce((sum, lm) => sum + (lm.visibility || 0), 0) / landmarks.length;
-      
-      // Detect fall
+      movementScore = calculateMovementScore(landmarks);
+      torsoAngle = calculateTorsoAngle(landmarks);
       isFallDetected = detectFall(landmarks);
-      
-      // Draw skeleton
+
       drawSkeleton(ctx, landmarks, isFallDetected);
 
-      // Trigger fall callback (with debounce)
       const now = Date.now();
       if (isFallDetected && !fallDetectedRef.current && now - lastFallTimeRef.current > 5000) {
         fallDetectedRef.current = true;
         lastFallTimeRef.current = now;
         onFallDetected?.();
-        
-        // Reset after 3 seconds
+
         setTimeout(() => {
           fallDetectedRef.current = false;
         }, 3000);
@@ -235,18 +233,20 @@ export function usePoseDetection(options: UsePoseDetectionOptions = {}) {
         isFallDetected,
         isPersonDetected: true,
         confidence,
+        movementScore,
+        torsoAngle,
       };
-      
+
       setCurrentPose(result);
       onPoseUpdate?.(result);
     } else {
-      // No person detected - show empty canvas with message
+      previousLandmarksRef.current = null;
       ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
       ctx.fillStyle = 'rgba(30, 41, 59, 0.9)';
       ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
-      
+
       ctx.fillStyle = '#94a3b8';
-      ctx.font = '16px Inter, sans-serif';
+      ctx.font = '16px Times New Roman, serif';
       ctx.textAlign = 'center';
       ctx.fillText('No person detected', ctx.canvas.width / 2, ctx.canvas.height / 2);
 
@@ -255,12 +255,14 @@ export function usePoseDetection(options: UsePoseDetectionOptions = {}) {
         isFallDetected: false,
         isPersonDetected: false,
         confidence: 0,
+        movementScore: 0,
+        torsoAngle: 0,
       };
-      
+
       setCurrentPose(result);
       onPoseUpdate?.(result);
     }
-  }, [detectFall, drawSkeleton, onFallDetected, onPoseUpdate]);
+  }, [calculateMovementScore, calculateTorsoAngle, detectFall, drawSkeleton, onFallDetected, onPoseUpdate]);
 
   // Detect if running on mobile
   const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
