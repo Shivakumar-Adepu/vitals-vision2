@@ -1,7 +1,16 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
-import { Pose, Results, POSE_CONNECTIONS } from '@mediapipe/pose';
-import { Camera } from '@mediapipe/camera_utils';
-import { drawConnectors, drawLandmarks } from '@mediapipe/drawing_utils';
+import * as mpPose from '@mediapipe/pose';
+import type { Results } from '@mediapipe/pose';
+
+const POSE_CONNECTIONS = (mpPose as any).POSE_CONNECTIONS as Array<[number, number]>;
+
+type PoseInstance = {
+  setOptions: (options: Record<string, unknown>) => void;
+  onResults: (callback: (results: Results) => void) => void;
+  initialize: () => Promise<void>;
+  send: (input: { image: HTMLVideoElement }) => Promise<void>;
+  close: () => void;
+};
 
 export interface PoseLandmark {
   x: number;
@@ -15,6 +24,8 @@ export interface PoseDetectionResult {
   isFallDetected: boolean;
   isPersonDetected: boolean;
   confidence: number;
+  movementScore: number;
+  torsoAngle: number;
 }
 
 interface UsePoseDetectionOptions {
@@ -25,13 +36,13 @@ interface UsePoseDetectionOptions {
 
 export function usePoseDetection(options: UsePoseDetectionOptions = {}) {
   const { onFallDetected, onPoseUpdate, fallThreshold = 45 } = options;
-  
+
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const poseRef = useRef<Pose | null>(null);
-  const cameraRef = useRef<Camera | null>(null);
+  const poseRef = useRef<PoseInstance | null>(null);
   const rafRef = useRef<number | null>(null);
-  
+  const previousLandmarksRef = useRef<PoseLandmark[] | null>(null);
+
   const [isLoading, setIsLoading] = useState(false);
   const [isRunning, setIsRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -40,8 +51,10 @@ export function usePoseDetection(options: UsePoseDetectionOptions = {}) {
     isFallDetected: false,
     isPersonDetected: false,
     confidence: 0,
+    movementScore: 0,
+    torsoAngle: 0,
   });
-  
+
   const fallDetectedRef = useRef(false);
   const lastFallTimeRef = useRef(0);
 
