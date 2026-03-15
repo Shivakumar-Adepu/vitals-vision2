@@ -58,18 +58,14 @@ export function usePoseDetection(options: UsePoseDetectionOptions = {}) {
   const fallDetectedRef = useRef(false);
   const lastFallTimeRef = useRef(0);
 
-  // Calculate if person has fallen based on body orientation
-  const detectFall = useCallback((landmarks: PoseLandmark[]): boolean => {
-    if (!landmarks || landmarks.length < 33) return false;
+  const calculateTorsoAngle = useCallback((landmarks: PoseLandmark[]): number => {
+    if (!landmarks || landmarks.length < 33) return 0;
 
-    // Key landmarks for fall detection
     const leftShoulder = landmarks[11];
     const rightShoulder = landmarks[12];
     const leftHip = landmarks[23];
     const rightHip = landmarks[24];
-    const nose = landmarks[0];
 
-    // Check visibility
     const visibilityThreshold = 0.5;
     if (
       (leftShoulder.visibility || 0) < visibilityThreshold ||
@@ -77,10 +73,9 @@ export function usePoseDetection(options: UsePoseDetectionOptions = {}) {
       (leftHip.visibility || 0) < visibilityThreshold ||
       (rightHip.visibility || 0) < visibilityThreshold
     ) {
-      return false;
+      return 0;
     }
 
-    // Calculate mid-points
     const midShoulder = {
       x: (leftShoulder.x + rightShoulder.x) / 2,
       y: (leftShoulder.y + rightShoulder.y) / 2,
@@ -90,20 +85,43 @@ export function usePoseDetection(options: UsePoseDetectionOptions = {}) {
       y: (leftHip.y + rightHip.y) / 2,
     };
 
-    // Calculate the angle of the torso from vertical
     const dx = midShoulder.x - midHip.x;
     const dy = midShoulder.y - midHip.y;
-    const torsoAngle = Math.abs(Math.atan2(dx, -dy) * (180 / Math.PI));
+    return Math.abs(Math.atan2(dx, -dy) * (180 / Math.PI));
+  }, []);
 
-    // Fall detection criteria:
-    // 1. Torso is nearly horizontal (angle > threshold)
-    // 2. Shoulders are lower than normal standing position (y > 0.6)
+  const calculateMovementScore = useCallback((landmarks: PoseLandmark[]): number => {
+    const previous = previousLandmarksRef.current;
+    previousLandmarksRef.current = landmarks;
+
+    if (!previous || previous.length !== landmarks.length) {
+      return 0;
+    }
+
+    const totalDelta = landmarks.reduce((sum, landmark, index) => {
+      const prev = previous[index];
+      const dx = landmark.x - prev.x;
+      const dy = landmark.y - prev.y;
+      return sum + Math.sqrt(dx * dx + dy * dy);
+    }, 0);
+
+    return Math.min(totalDelta / landmarks.length * 10, 1);
+  }, []);
+
+  // Calculate if person has fallen based on body orientation
+  const detectFall = useCallback((landmarks: PoseLandmark[]): boolean => {
+    if (!landmarks || landmarks.length < 33) return false;
+
+    const nose = landmarks[0];
+    const torsoAngle = calculateTorsoAngle(landmarks);
+    const midShoulderY = (landmarks[11].y + landmarks[12].y) / 2;
+
     const isTorsoHorizontal = torsoAngle > fallThreshold;
-    const isShouldersLow = midShoulder.y > 0.55;
+    const isShouldersLow = midShoulderY > 0.55;
     const isNoseLow = nose.y > 0.6;
 
     return isTorsoHorizontal && (isShouldersLow || isNoseLow);
-  }, [fallThreshold]);
+  }, [calculateTorsoAngle, fallThreshold]);
 
   // Draw skeleton on canvas
   const drawSkeleton = useCallback((
