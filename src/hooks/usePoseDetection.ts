@@ -415,10 +415,7 @@ export function usePoseDetection(options: UsePoseDetectionOptions = {}) {
       cancelAnimationFrame(rafRef.current);
       rafRef.current = null;
     }
-    if (cameraRef.current) {
-      cameraRef.current.stop();
-      cameraRef.current = null;
-    }
+    previousLandmarksRef.current = null;
     setIsRunning(false);
   }, []);
 
