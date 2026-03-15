@@ -178,12 +178,16 @@ export function LiveCameraFeed({
   useEffect(() => {
     if (!mobileConnected || !canvasRef.current) return;
 
+    if (isRunning) {
+      handleStopCamera();
+    }
+
     const ctx = canvasRef.current.getContext('2d');
     if (!ctx) return;
 
     drawPoseFrame(ctx, activePose.landmarks, activePose.isFallDetected, 'Waiting for mobile skeleton stream...');
     setCameraMode('mobile');
-  }, [mobileConnected, activePose]);
+  }, [mobileConnected, activePose, isRunning, handleStopCamera]);
 
   useEffect(() => {
     if (!mobileConnected && cameraMode === 'mobile') {
