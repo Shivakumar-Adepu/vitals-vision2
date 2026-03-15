@@ -273,13 +273,19 @@ export function usePoseDetection(options: UsePoseDetectionOptions = {}) {
       setIsLoading(true);
       setError(null);
 
-      const pose = new Pose({
-        locateFile: (file) => {
-          return `/mediapipe/pose/${file}`;
-        },
-      });
+      const PoseCtor =
+        (mpPose as any).Pose ??
+        (mpPose as any).default?.Pose ??
+        (mpPose as any).default;
 
-      // Use lite model (complexity 0) on mobile for faster loading
+      if (typeof PoseCtor !== 'function') {
+        throw new Error('MediaPipe Pose failed to load. Please refresh and try again.');
+      }
+
+      const pose = new PoseCtor({
+        locateFile: (file: string) => `/mediapipe/pose/${file}`,
+      }) as PoseInstance;
+
       pose.setOptions({
         modelComplexity: isMobile ? 0 : 1,
         smoothLandmarks: true,
@@ -291,14 +297,13 @@ export function usePoseDetection(options: UsePoseDetectionOptions = {}) {
 
       pose.onResults(onResults);
 
-      // Add timeout for initialization (30s)
       await Promise.race([
         pose.initialize(),
         new Promise((_, reject) =>
           setTimeout(() => reject(new Error('Model loading timed out. Please refresh and try again.')), 30000)
         ),
       ]);
-      
+
       poseRef.current = pose;
       setIsLoading(false);
     } catch (err) {
