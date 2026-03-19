@@ -14,7 +14,7 @@ export default {
     },
     extend: {
       fontFamily: {
-        formal: ['"Times New Roman"', 'Times', 'serif'],
+        formal: ['Orbitron', 'Inter', 'sans-serif'],
         sans: ['Inter', 'system-ui', 'sans-serif'],
       },
       colors: {
