@@ -1,4 +1,4 @@
-import { Users, AlertTriangle, Activity, Shield } from 'lucide-react';
+import { Users, AlertTriangle, Activity, Shield, Zap, TrendingUp } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 
@@ -15,73 +15,75 @@ export function StatusCards({ patientsMonitored, activeAlerts, systemHealth }: S
       value: patientsMonitored,
       icon: Users,
       color: 'text-primary',
-      bgColor: 'bg-primary/10',
-      gradient: 'from-primary/10 via-transparent to-transparent',
-      description: 'Active monitoring sessions',
+      glowColor: 'hsl(195 100% 50% / 0.1)',
+      borderClass: 'neon-border',
+      description: 'Active sessions',
     },
     {
       title: 'Active Alerts',
       value: activeAlerts,
       icon: AlertTriangle,
       color: activeAlerts > 0 ? 'text-destructive' : 'text-success',
-      bgColor: activeAlerts > 0 ? 'bg-destructive/10' : 'bg-success/10',
-      gradient: activeAlerts > 0 ? 'from-destructive/10 via-transparent to-transparent' : 'from-success/10 via-transparent to-transparent',
-      description: activeAlerts > 0 ? 'Requires attention' : 'All clear',
+      glowColor: activeAlerts > 0 ? 'hsl(0 85% 60% / 0.1)' : 'hsl(160 84% 45% / 0.1)',
+      borderClass: activeAlerts > 0 ? 'neon-danger' : 'neon-border',
+      description: activeAlerts > 0 ? 'Immediate action' : 'All clear',
       pulse: activeAlerts > 0,
     },
     {
-      title: 'System Health',
+      title: 'AI Engine',
       value: `${systemHealth.toFixed(1)}%`,
-      icon: Activity,
-      color: systemHealth > 95 ? 'text-success' : systemHealth > 85 ? 'text-warning' : 'text-destructive',
-      bgColor: systemHealth > 95 ? 'bg-success/10' : systemHealth > 85 ? 'bg-warning/10' : 'bg-destructive/10',
-      gradient: systemHealth > 95 ? 'from-success/10 via-transparent to-transparent' : 'from-warning/10 via-transparent to-transparent',
-      description: 'AI Processing Status',
+      icon: Zap,
+      color: systemHealth > 95 ? 'text-success' : 'text-warning',
+      glowColor: 'hsl(160 84% 45% / 0.1)',
+      borderClass: 'neon-border',
+      description: 'Processing health',
     },
     {
       title: 'Privacy Shield',
-      value: 'Active',
+      value: 'ACTIVE',
       icon: Shield,
-      color: 'text-success',
-      bgColor: 'bg-success/10',
-      gradient: 'from-success/10 via-transparent to-transparent',
-      description: 'Skeleton-only processing',
+      color: 'text-accent',
+      glowColor: 'hsl(165 80% 45% / 0.1)',
+      borderClass: 'neon-border',
+      description: 'Skeleton-only mode',
     },
   ];
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
       {cards.map((card) => (
         <Card
           key={card.title}
           className={cn(
-            'relative overflow-hidden card-hover border-0 glass-card',
-            card.pulse && 'animate-pulse-alert border border-destructive'
+            'relative overflow-hidden glass-card card-hover border-0',
+            card.borderClass,
+            card.pulse && 'animate-pulse-alert'
           )}
         >
-          {/* Gradient accent */}
-          <div className={cn('absolute inset-0 bg-gradient-to-br pointer-events-none', card.gradient)} />
-          
-          <CardContent className="p-5 relative">
+          <CardContent className="p-4 relative">
             <div className="flex items-start justify-between">
-              <div className="space-y-1.5">
-                <p className="text-xs font-medium text-muted-foreground tracking-wide uppercase">
+              <div className="space-y-1">
+                <p className="text-[10px] font-medium text-muted-foreground/70 tracking-widest uppercase">
                   {card.title}
                 </p>
-                <p className={cn('text-3xl font-bold font-formal tracking-tight', card.color)}>
+                <p className={cn('text-2xl lg:text-3xl font-bold font-formal tracking-tight', card.color)}>
                   {card.value}
                 </p>
-                <p className="text-[11px] text-muted-foreground/80">{card.description}</p>
+                <p className="text-[10px] text-muted-foreground/50">{card.description}</p>
               </div>
-              <div className={cn('p-2.5 rounded-xl', card.bgColor)}>
-                <card.icon className={cn('h-5 w-5', card.color)} />
+              <div className={cn('p-2 rounded-lg', `bg-current/5`)} style={{ background: card.glowColor }}>
+                <card.icon className={cn('h-4 w-4', card.color)} />
               </div>
             </div>
+            
+            {/* Bottom accent line */}
+            <div className="absolute bottom-0 left-0 right-0 h-[1px]" style={{ background: `linear-gradient(90deg, transparent, ${card.glowColor}, transparent)` }} />
+            
             {card.pulse && (
-              <div className="absolute top-3 right-3">
-                <span className="relative flex h-2.5 w-2.5">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-destructive opacity-75"></span>
-                  <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-destructive"></span>
+              <div className="absolute top-2 right-2">
+                <span className="relative flex h-2 w-2">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-destructive opacity-75" />
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-destructive" />
                 </span>
               </div>
             )}

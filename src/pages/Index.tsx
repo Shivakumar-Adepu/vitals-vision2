@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
-import { Sparkles } from 'lucide-react';
+import { Sparkles, Activity, Shield } from 'lucide-react';
 import { Header } from '@/components/dashboard/Header';
 import { StatusCards } from '@/components/dashboard/StatusCards';
 import { LiveCameraFeed } from '@/components/dashboard/LiveCameraFeed';
@@ -45,24 +45,32 @@ const Index = () => {
   };
 
   return (
-    <div className="min-h-screen" style={{ background: 'var(--gradient-surface)' }}>
+    <div className="min-h-screen grid-bg" style={{ background: 'var(--gradient-surface)' }}>
       <Header />
 
       <PageTransition>
         <main className="container mx-auto px-4 py-8">
+          {/* Title */}
           <motion.div variants={staggerItem} className="mb-8 flex items-center gap-3">
-            <div className="flex items-center gap-2">
-              <Sparkles className="h-5 w-5 text-primary" />
-              <h2 className="text-xl font-bold font-formal gradient-text">
-                Monitoring Dashboard
-              </h2>
+            <div className="flex items-center gap-3">
+              <div className="p-2 rounded-xl bg-primary/10 neon-border">
+                <Activity className="h-5 w-5 text-primary" />
+              </div>
+              <div>
+                <h2 className="text-xl font-bold font-formal gradient-text">
+                  Command Center
+                </h2>
+                <p className="text-[10px] text-muted-foreground">Real-time patient monitoring dashboard</p>
+              </div>
             </div>
             <div className="h-px flex-1 bg-gradient-to-r from-primary/20 to-transparent" />
-            <Badge variant="outline" className="text-[10px] border-primary/20 text-primary">
+            <Badge variant="outline" className="text-[10px] neon-border text-primary gap-1 animate-glow-pulse">
+              <div className="w-1.5 h-1.5 rounded-full bg-success animate-status-pulse" />
               Live
             </Badge>
           </motion.div>
 
+          {/* Status */}
           <motion.section variants={staggerItem} className="mb-8">
             <StatusCards
               patientsMonitored={patientsMonitored}
@@ -71,6 +79,7 @@ const Index = () => {
             />
           </motion.section>
 
+          {/* Main grid */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
             <motion.div variants={staggerItem} className="lg:col-span-2 space-y-8">
               <LiveCameraFeed
@@ -100,15 +109,12 @@ const Index = () => {
           </motion.section>
 
           <footer className="mt-12 text-center pb-6">
-            <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-card/60 backdrop-blur-sm border border-border/30">
+            <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full glass-card neon-border">
               <div className="w-1.5 h-1.5 rounded-full bg-success animate-status-pulse" />
-              <p className="text-xs text-muted-foreground font-formal">
+              <p className="text-[10px] text-muted-foreground">
                 Vitals-Vision AI — Non-invasive monitoring for Golden Hour response
               </p>
             </div>
-            <p className="text-[10px] text-muted-foreground/60 mt-2">
-              MediaPipe AI Pose Detection • Privacy-preserving skeleton mapping • Real-time vital signs
-            </p>
           </footer>
         </main>
       </PageTransition>

@@ -1,26 +1,162 @@
+import { useMemo, useState, useCallback } from 'react';
+import { motion } from 'framer-motion';
+import { Camera, Users, QrCode, Plus, X, Wifi } from 'lucide-react';
 import { Header } from '@/components/dashboard/Header';
 import { EmergencyAlertLog } from '@/components/dashboard/EmergencyAlertLog';
 import { NotificationContacts } from '@/components/dashboard/NotificationContacts';
+import { LiveCameraFeed } from '@/components/dashboard/LiveCameraFeed';
+import { QRScanner } from '@/components/dashboard/QRScanner';
+import { useSkeletonHost } from '@/hooks/useRealtimeSkeletonStream';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { PageTransition, staggerItem } from '@/components/PageTransition';
+
+interface PatientFeed {
+  id: string;
+  sessionId: string;
+  roomNumber: string;
+}
+
+function generateSessionId() {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID().replace(/-/g, '').slice(0, 10).toUpperCase();
+  }
+  return Math.random().toString(36).slice(2, 12).toUpperCase();
+}
+
+function PatientMonitorCard({ feed, onRemove }: { feed: PatientFeed; onRemove: (id: string) => void }) {
+  const mobileUrl = useMemo(() => {
+    if (typeof window === 'undefined') return `/mobile-camera?session=${feed.sessionId}`;
+    return `${window.location.origin}/mobile-camera?session=${feed.sessionId}`;
+  }, [feed.sessionId]);
+
+  const { remotePose, isMobileConnected, lastSeenAt } = useSkeletonHost(feed.sessionId);
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, scale: 0.95 }}
+      animate={{ opacity: 1, scale: 1 }}
+      exit={{ opacity: 0, scale: 0.95 }}
+      className="space-y-3"
+    >
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <Badge variant="outline" className="text-[10px] neon-border font-mono">
+            {feed.roomNumber}
+          </Badge>
+          <Badge variant={isMobileConnected ? 'default' : 'secondary'} className="text-[10px] gap-1">
+            <Wifi className="h-3 w-3" />
+            {isMobileConnected ? 'Live' : 'Waiting'}
+          </Badge>
+        </div>
+        <Button variant="ghost" size="icon" className="h-6 w-6 text-muted-foreground hover:text-destructive" onClick={() => onRemove(feed.id)}>
+          <X className="h-3.5 w-3.5" />
+        </Button>
+      </div>
+      <LiveCameraFeed
+        currentStatus="normal"
+        roomNumber={feed.roomNumber}
+        remotePose={remotePose ?? undefined}
+        mobileConnected={isMobileConnected}
+      />
+      <QRScanner
+        sessionId={feed.sessionId}
+        mobileUrl={mobileUrl}
+        isMobileConnected={isMobileConnected}
+        lastSeenAt={lastSeenAt}
+      />
+    </motion.div>
+  );
+}
 
 const AlertLogPage = () => {
+  const [feeds, setFeeds] = useState<PatientFeed[]>([
+    { id: '1', sessionId: generateSessionId(), roomNumber: 'ICU-101' },
+  ]);
+
+  const addFeed = useCallback(() => {
+    const roomNum = feeds.length + 1;
+    const rooms = ['ICU-102', 'ICU-103', 'Ward-A3', 'Ward-B7', 'ER-05', 'ICU-201'];
+    setFeeds(prev => [
+      ...prev,
+      {
+        id: crypto.randomUUID?.() || String(Date.now()),
+        sessionId: generateSessionId(),
+        roomNumber: rooms[(roomNum - 1) % rooms.length],
+      },
+    ]);
+  }, [feeds.length]);
+
+  const removeFeed = useCallback((id: string) => {
+    setFeeds(prev => prev.filter(f => f.id !== id));
+  }, []);
+
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen grid-bg" style={{ background: 'var(--gradient-surface)' }}>
       <Header />
-      <main className="container mx-auto px-4 py-6 max-w-5xl">
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div className="lg:col-span-2">
-            <EmergencyAlertLog />
+      <PageTransition>
+        <main className="container mx-auto px-4 py-6">
+          {/* Multi-Patient Skeleton Monitoring */}
+          <motion.section variants={staggerItem} className="mb-8">
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center gap-3">
+                <div className="p-2 rounded-xl bg-primary/10 neon-border">
+                  <Camera className="h-5 w-5 text-primary" />
+                </div>
+                <div>
+                  <h2 className="text-lg font-formal font-bold gradient-text">
+                    Multi-Patient Monitoring
+                  </h2>
+                  <p className="text-[11px] text-muted-foreground">
+                    Real-time skeleton tracking • Connect mobile cameras via QR
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <Badge variant="outline" className="text-[10px] font-mono gap-1">
+                  <Users className="h-3 w-3" />
+                  {feeds.length} Feed{feeds.length > 1 ? 's' : ''}
+                </Badge>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="gap-1.5 text-xs neon-border hover:bg-primary/10"
+                  onClick={addFeed}
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Add Patient
+                </Button>
+              </div>
+            </div>
+
+            <div className={`grid gap-6 ${feeds.length === 1 ? 'grid-cols-1 max-w-3xl' : feeds.length === 2 ? 'grid-cols-1 lg:grid-cols-2' : 'grid-cols-1 lg:grid-cols-2 xl:grid-cols-3'}`}>
+              {feeds.map(feed => (
+                <PatientMonitorCard key={feed.id} feed={feed} onRemove={removeFeed} />
+              ))}
+            </div>
+          </motion.section>
+
+          {/* Alerts + Contacts */}
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <motion.div variants={staggerItem} className="lg:col-span-2">
+              <EmergencyAlertLog />
+            </motion.div>
+            <motion.div variants={staggerItem} className="lg:col-span-1">
+              <NotificationContacts />
+            </motion.div>
           </div>
-          <div className="lg:col-span-1">
-            <NotificationContacts />
-          </div>
-        </div>
-        <footer className="mt-8 text-center">
-          <p className="text-xs text-muted-foreground font-formal">
-            Vitals-Vision AI — Real-Time Emergency Alert Monitoring
-          </p>
-        </footer>
-      </main>
+
+          <footer className="mt-12 text-center pb-6">
+            <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full glass-card neon-border">
+              <div className="w-1.5 h-1.5 rounded-full bg-success animate-status-pulse" />
+              <p className="text-[10px] text-muted-foreground">
+                Vitals-Vision AI — Multi-patient skeleton monitoring for hospital wards
+              </p>
+            </div>
+          </footer>
+        </main>
+      </PageTransition>
     </div>
   );
 };
