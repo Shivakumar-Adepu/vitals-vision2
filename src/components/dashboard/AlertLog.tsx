@@ -53,7 +53,7 @@ function formatTimeAgo(date: Date): string {
 
 export function AlertLog({ alerts }: AlertLogProps) {
   return (
-    <Card className="h-full glass-card border-0 overflow-hidden">
+    <Card className="h-full glass-card neon-border border-0 overflow-hidden">
       <div className="absolute inset-0 bg-gradient-to-b from-destructive/3 via-transparent to-transparent pointer-events-none" />
       <CardHeader className="pb-3 relative">
         <CardTitle className="flex items-center justify-between font-formal text-base">
