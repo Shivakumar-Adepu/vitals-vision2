@@ -17,139 +17,78 @@ export function VitalsChart({ vitals, currentStatus }: VitalsChartProps) {
     timestamp: v.timestamp.toLocaleTimeString(),
   }));
 
-  const currentRate = vitals.length > 0 
-    ? vitals[vitals.length - 1].respiratoryRate.toFixed(1) 
-    : '0';
-
-  const avgRate = vitals.length > 0
-    ? (vitals.reduce((acc, v) => acc + v.respiratoryRate, 0) / vitals.length).toFixed(1)
-    : '0';
-
+  const currentRate = vitals.length > 0 ? vitals[vitals.length - 1].respiratoryRate.toFixed(1) : '0';
+  const avgRate = vitals.length > 0 ? (vitals.reduce((acc, v) => acc + v.respiratoryRate, 0) / vitals.length).toFixed(1) : '0';
   const isElevated = Number(currentRate) > 18;
 
   return (
-    <Card className="h-full">
+    <Card className="h-full glass-card neon-border border-0">
       <CardHeader className="pb-2">
         <div className="flex items-center justify-between">
-          <CardTitle className="flex items-center gap-2 font-formal">
-            <Wind className="h-5 w-5 text-primary" />
-            Respiratory Rate Analysis
+          <CardTitle className="flex items-center gap-2 text-sm font-formal">
+            <Wind className="h-4 w-4 text-primary" />
+            <span className="gradient-text">Respiratory Analysis</span>
           </CardTitle>
-          <Badge 
-            variant={isElevated ? 'destructive' : 'secondary'}
-            className="flex items-center gap-1"
-          >
-            <Activity className="h-3 w-3" />
-            {isElevated ? 'Elevated' : 'Normal Range'}
+          <Badge variant={isElevated ? 'destructive' : 'secondary'} className={cn('flex items-center gap-1 text-[9px]', isElevated && 'neon-danger')}>
+            <Activity className="h-2.5 w-2.5" />
+            {isElevated ? 'Elevated' : 'Normal'}
           </Badge>
         </div>
-        <p className="text-xs text-muted-foreground mt-1">
-          AI-derived from micro-movement analysis (breaths/min)
-        </p>
       </CardHeader>
       <CardContent>
-        {/* Stats row */}
-        <div className="grid grid-cols-3 gap-4 mb-4">
-          <div className="text-center p-3 rounded-lg bg-secondary/50">
-            <p className="text-xs text-muted-foreground mb-1">Current</p>
-            <p className={cn(
-              'text-2xl font-bold font-formal',
-              isElevated ? 'text-destructive' : 'text-primary'
-            )}>
-              {currentRate}
-            </p>
-          </div>
-          <div className="text-center p-3 rounded-lg bg-secondary/50">
-            <p className="text-xs text-muted-foreground mb-1">Average</p>
-            <p className="text-2xl font-bold text-primary font-formal">{avgRate}</p>
-          </div>
-          <div className="text-center p-3 rounded-lg bg-secondary/50">
-            <p className="text-xs text-muted-foreground mb-1">Status</p>
-            <div className="flex items-center justify-center gap-1">
-              <TrendingUp className={cn(
-                'h-5 w-5',
-                currentStatus === 'fall' ? 'text-destructive' : 'text-success'
-              )} />
-              <span className={cn(
-                'text-sm font-medium',
-                currentStatus === 'fall' ? 'text-destructive' : 'text-success'
-              )}>
-                {currentStatus === 'fall' ? 'Alert' : 'Stable'}
-              </span>
+        <div className="grid grid-cols-3 gap-3 mb-4">
+          {[
+            { label: 'Current', value: currentRate, color: isElevated ? 'text-destructive' : 'text-primary' },
+            { label: 'Average', value: avgRate, color: 'text-primary' },
+            { label: 'Status', value: currentStatus === 'fall' ? 'Alert' : 'Stable', color: currentStatus === 'fall' ? 'text-destructive' : 'text-success', isStatus: true },
+          ].map(item => (
+            <div key={item.label} className="text-center p-2.5 rounded-lg bg-muted/30 border border-border/20">
+              <p className="text-[9px] text-muted-foreground/60 uppercase tracking-wider mb-1">{item.label}</p>
+              <p className={cn('text-xl font-bold font-formal', item.color)}>
+                {item.isStatus ? (
+                  <span className="flex items-center justify-center gap-1 text-sm">
+                    <TrendingUp className="h-4 w-4" />
+                    {item.value}
+                  </span>
+                ) : item.value}
+              </p>
             </div>
-          </div>
+          ))}
         </div>
 
-        {/* Chart */}
-        <div className="h-[200px] w-full">
+        <div className="h-[180px] w-full">
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={chartData} margin={{ top: 5, right: 10, left: -20, bottom: 5 }}>
-              <CartesianGrid 
-                strokeDasharray="3 3" 
-                stroke="hsl(var(--border))" 
-                opacity={0.5}
-              />
-              <XAxis 
-                dataKey="time" 
-                tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))' }}
-                axisLine={{ stroke: 'hsl(var(--border))' }}
-                tickLine={false}
-              />
-              <YAxis 
-                domain={[10, 25]}
-                tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))' }}
-                axisLine={{ stroke: 'hsl(var(--border))' }}
-                tickLine={false}
-              />
+              <CartesianGrid strokeDasharray="3 3" stroke="hsl(222, 20%, 16%)" opacity={0.5} />
+              <XAxis dataKey="time" tick={{ fontSize: 9, fill: 'hsl(215, 16%, 45%)' }} axisLine={{ stroke: 'hsl(222, 20%, 16%)' }} tickLine={false} />
+              <YAxis domain={[10, 25]} tick={{ fontSize: 9, fill: 'hsl(215, 16%, 45%)' }} axisLine={{ stroke: 'hsl(222, 20%, 16%)' }} tickLine={false} />
               <Tooltip
-                contentStyle={{
-                  backgroundColor: 'hsl(var(--card))',
-                  border: '1px solid hsl(var(--border))',
-                  borderRadius: '8px',
-                  fontSize: '12px',
-                }}
-                labelFormatter={(label, payload) => {
-                  if (payload && payload[0]) {
-                    return payload[0].payload.timestamp;
-                  }
-                  return '';
-                }}
-                formatter={(value: number) => [`${value} breaths/min`, 'Respiratory Rate']}
+                contentStyle={{ backgroundColor: 'hsl(222, 40%, 9%)', border: '1px solid hsl(195, 100%, 50%, 0.2)', borderRadius: '8px', fontSize: '11px', color: 'hsl(210, 40%, 96%)' }}
+                labelFormatter={(_, payload) => payload?.[0]?.payload?.timestamp || ''}
+                formatter={(value: number) => [`${value} bpm`, 'Respiratory Rate']}
               />
-              {/* Normal range reference */}
-              <ReferenceLine 
-                y={12} 
-                stroke="hsl(var(--success))" 
-                strokeDasharray="5 5" 
-                opacity={0.5}
-              />
-              <ReferenceLine 
-                y={20} 
-                stroke="hsl(var(--warning))" 
-                strokeDasharray="5 5" 
-                opacity={0.5}
-              />
+              <ReferenceLine y={12} stroke="hsl(160, 84%, 45%)" strokeDasharray="5 5" opacity={0.4} />
+              <ReferenceLine y={20} stroke="hsl(38, 92%, 60%)" strokeDasharray="5 5" opacity={0.4} />
               <Line
                 type="monotone"
                 dataKey="respiratoryRate"
-                stroke={currentStatus === 'fall' ? 'hsl(var(--destructive))' : 'hsl(var(--primary))'}
+                stroke={currentStatus === 'fall' ? 'hsl(0, 85%, 60%)' : 'hsl(195, 100%, 50%)'}
                 strokeWidth={2}
                 dot={false}
-                activeDot={{ r: 4, fill: 'hsl(var(--primary))' }}
+                activeDot={{ r: 3, fill: 'hsl(195, 100%, 50%)' }}
               />
             </LineChart>
           </ResponsiveContainer>
         </div>
 
-        {/* Legend */}
-        <div className="flex items-center justify-center gap-6 mt-3 text-xs text-muted-foreground">
+        <div className="flex items-center justify-center gap-6 mt-2 text-[10px] text-muted-foreground/50">
           <div className="flex items-center gap-1.5">
-            <div className="w-3 h-0.5 bg-success" />
-            <span>Normal Low (12)</span>
+            <div className="w-3 h-0.5 bg-success rounded" />
+            <span>Low (12)</span>
           </div>
           <div className="flex items-center gap-1.5">
-            <div className="w-3 h-0.5 bg-warning" />
-            <span>Normal High (20)</span>
+            <div className="w-3 h-0.5 bg-warning rounded" />
+            <span>High (20)</span>
           </div>
         </div>
       </CardContent>
