@@ -20,92 +20,13 @@ function getAlertTypeIcon(type: string) {
 }
 
 export function EmergencyAlertLog() {
-  const { user } = useAuth();
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [cameraActive, setCameraActive] = useState(false);
-  const [cameraError, setCameraError] = useState<string | null>(null);
   const { alerts, connected, resolveAlert } = useAlertWebSocket('');
-
-  const {
-    isLoading: poseLoading,
-    isRunning: poseRunning,
-    currentPose,
-    startCamera: startPoseCamera,
-    stopCamera: stopPoseCamera,
-  } = usePoseDetection({
-    onFallDetected: async () => {
-      if (!user) return;
-
-      try {
-        await supabase.from('alert_logs').insert({
-          user_id: user.id,
-          alert_type: 'Fall',
-          confidence: Math.max(currentPose.confidence, 0.85),
-          is_high_priority: true,
-          status: 'Pending',
-          patient_id: 'Live camera stream',
-        });
-
-        const { data: contacts } = await supabase
-          .from('notification_contacts')
-          .select('name, email, phone')
-          .eq('user_id', user.id)
-          .eq('is_active', true);
-
-        if (contacts?.length && 'Notification' in window && Notification.permission === 'granted') {
-          new Notification('Emergency detection', {
-            body: `Fall alert detected. ${contacts.length} contact(s) configured for email routing.`,
-          });
-        }
-      } catch (err) {
-        console.error('Failed to persist alert or load contacts:', err);
-      }
-    },
-    fallThreshold: 50,
-  });
-
-  const handleStartCamera = useCallback(async () => {
-    setCameraError(null);
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: 'environment' }, width: { ideal: 640 }, height: { ideal: 480 } },
-        audio: false,
-      });
-      if (videoRef.current && canvasRef.current) {
-        videoRef.current.srcObject = stream;
-        videoRef.current.muted = true;
-        videoRef.current.playsInline = true;
-        await videoRef.current.play();
-        await startPoseCamera(videoRef.current, canvasRef.current);
-        setCameraActive(true);
-      }
-    } catch (err: any) {
-      setCameraError(err?.message || 'Camera access denied');
-    }
-  }, [startPoseCamera]);
-
-  const handleStopCamera = useCallback(() => {
-    stopPoseCamera();
-    if (videoRef.current?.srcObject) {
-      const tracks = (videoRef.current.srcObject as MediaStream).getTracks();
-      tracks.forEach(t => t.stop());
-      videoRef.current.srcObject = null;
-    }
-    setCameraActive(false);
-  }, [stopPoseCamera]);
-
-  useEffect(() => {
-    return () => { handleStopCamera(); };
-  }, [handleStopCamera]);
 
   const pendingCount = alerts.filter(a => a.status === 'Pending').length;
   const highPriorityCount = alerts.filter(a => a.isHighPriority && a.status === 'Pending').length;
-  const isFallDetected = currentPose.isFallDetected;
 
   return (
     <div className="space-y-4">
-      {/* Camera Feed Card - Skeleton Only */}
       <Card className={cn(
         'bg-card border-border overflow-hidden transition-all',
         isFallDetected && 'ring-2 ring-destructive animate-pulse-alert'
