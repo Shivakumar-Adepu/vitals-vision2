@@ -1,14 +1,10 @@
-import { useRef, useState, useEffect, useCallback } from 'react';
-import { AlertTriangle, Settings, Video, VideoOff, Wifi, WifiOff, ShieldCheck, Activity, Bell } from 'lucide-react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { AlertTriangle, Wifi, WifiOff, ShieldCheck, Activity } from 'lucide-react';
+import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { cn } from '@/lib/utils';
 import { useAlertWebSocket, type EmergencyAlert } from '@/hooks/useAlertWebSocket';
-import { usePoseDetection } from '@/hooks/usePoseDetection';
-import { supabase } from '@/integrations/supabase/client';
-import { useAuth } from '@/hooks/useAuth';
 
 function formatTimestamp(date: Date): string {
   return date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true });
