@@ -125,6 +125,48 @@ export type Database = {
         }
         Relationships: []
       }
+      patient_timeline: {
+        Row: {
+          confidence: number
+          created_at: string
+          event_type: string
+          id: string
+          is_fall_detected: boolean
+          is_person_detected: boolean
+          movement_score: number
+          room_number: string | null
+          session_id: string
+          torso_angle: number
+          user_id: string
+        }
+        Insert: {
+          confidence?: number
+          created_at?: string
+          event_type?: string
+          id?: string
+          is_fall_detected?: boolean
+          is_person_detected?: boolean
+          movement_score?: number
+          room_number?: string | null
+          session_id: string
+          torso_angle?: number
+          user_id: string
+        }
+        Update: {
+          confidence?: number
+          created_at?: string
+          event_type?: string
+          id?: string
+          is_fall_detected?: boolean
+          is_person_detected?: boolean
+          movement_score?: number
+          room_number?: string | null
+          session_id?: string
+          torso_angle?: number
+          user_id?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           avatar_url: string | null
