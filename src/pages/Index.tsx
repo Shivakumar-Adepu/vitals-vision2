@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
-import { Sparkles, Activity, Shield } from 'lucide-react';
+import { Activity } from 'lucide-react';
 import { Header } from '@/components/dashboard/Header';
 import { StatusCards } from '@/components/dashboard/StatusCards';
 import { LiveCameraFeed } from '@/components/dashboard/LiveCameraFeed';
@@ -8,6 +8,7 @@ import { AlertLog } from '@/components/dashboard/AlertLog';
 import { VitalsChart } from '@/components/dashboard/VitalsChart';
 import { QRScanner } from '@/components/dashboard/QRScanner';
 import { EmergencyAlertLog } from '@/components/dashboard/EmergencyAlertLog';
+import { PatientTimeline } from '@/components/dashboard/PatientTimeline';
 import { useMockAI } from '@/hooks/useMockAI';
 import { useSkeletonHost } from '@/hooks/useRealtimeSkeletonStream';
 import { Badge } from '@/components/ui/badge';
@@ -15,13 +16,8 @@ import { PageTransition, staggerItem } from '@/components/PageTransition';
 
 const Index = () => {
   const {
-    alerts,
-    vitals,
-    patientsMonitored,
-    activeAlerts,
-    systemHealth,
-    currentStatus,
-    addAlert,
+    alerts, vitals, patientsMonitored, activeAlerts,
+    systemHealth, currentStatus, addAlert,
   } = useMockAI();
 
   const [mobileSessionId] = useState(() => {
@@ -32,22 +28,15 @@ const Index = () => {
   });
 
   const mobileUrl = useMemo(() => {
-    if (typeof window === 'undefined') {
-      return `/mobile-camera?session=${mobileSessionId}`;
-    }
+    if (typeof window === 'undefined') return `/mobile-camera?session=${mobileSessionId}`;
     return `${window.location.origin}/mobile-camera?session=${mobileSessionId}`;
   }, [mobileSessionId]);
 
   const { remotePose, isMobileConnected, lastSeenAt } = useSkeletonHost(mobileSessionId);
 
-  const handleFallDetected = () => {
-    addAlert('fall');
-  };
-
   return (
     <div className="min-h-screen grid-bg" style={{ background: 'var(--gradient-surface)' }}>
       <Header />
-
       <PageTransition>
         <main className="container mx-auto px-4 py-8">
           {/* Title */}
@@ -57,10 +46,8 @@ const Index = () => {
                 <Activity className="h-5 w-5 text-primary" />
               </div>
               <div>
-                <h2 className="text-xl font-bold font-formal gradient-text">
-                  Command Center
-                </h2>
-                <p className="text-[10px] text-muted-foreground">Real-time patient monitoring dashboard</p>
+                <h2 className="text-xl font-bold font-formal gradient-text">Command Center</h2>
+                <p className="text-[10px] text-muted-foreground/50">Real-time patient monitoring dashboard</p>
               </div>
             </div>
             <div className="h-px flex-1 bg-gradient-to-r from-primary/20 to-transparent" />
@@ -80,27 +67,26 @@ const Index = () => {
           </motion.section>
 
           {/* Main grid */}
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-            <motion.div variants={staggerItem} className="lg:col-span-2 space-y-8">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <motion.div variants={staggerItem} className="lg:col-span-2 space-y-6">
               <LiveCameraFeed
                 currentStatus={currentStatus}
-                onFallDetected={handleFallDetected}
+                onFallDetected={() => addAlert('fall')}
                 remotePose={remotePose ?? undefined}
                 mobileConnected={isMobileConnected}
               />
-
               <QRScanner
                 sessionId={mobileSessionId}
                 mobileUrl={mobileUrl}
                 isMobileConnected={isMobileConnected}
                 lastSeenAt={lastSeenAt}
               />
-
               <VitalsChart vitals={vitals} currentStatus={currentStatus} />
             </motion.div>
 
-            <motion.div variants={staggerItem} className="lg:col-span-1 space-y-6">
+            <motion.div variants={staggerItem} className="space-y-4">
               <AlertLog alerts={alerts} />
+              <PatientTimeline sessionId={mobileSessionId} roomNumber="ICU-101" compact />
             </motion.div>
           </div>
 
@@ -111,7 +97,7 @@ const Index = () => {
           <footer className="mt-12 text-center pb-6">
             <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full glass-card neon-border">
               <div className="w-1.5 h-1.5 rounded-full bg-success animate-status-pulse" />
-              <p className="text-[10px] text-muted-foreground">
+              <p className="text-[9px] text-muted-foreground/40">
                 Vitals-Vision AI — Non-invasive monitoring for Golden Hour response
               </p>
             </div>
