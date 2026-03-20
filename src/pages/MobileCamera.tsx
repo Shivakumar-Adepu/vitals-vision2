@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Camera, Link2, Smartphone, Video, VideoOff, Wifi, WifiOff } from 'lucide-react';
+import { Camera, Link2, Smartphone, Video, VideoOff, Wifi, WifiOff, Activity, Shield } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -47,7 +47,6 @@ export default function MobileCamera() {
 
   const handleStart = useCallback(async () => {
     if (!videoRef.current || !canvasRef.current) return;
-
     setError(null);
     try {
       await startCamera(videoRef.current, canvasRef.current);
@@ -66,30 +65,27 @@ export default function MobileCamera() {
       streamRef.current.getTracks().forEach((track) => track.stop());
       streamRef.current = null;
     }
-    if (videoRef.current) {
-      videoRef.current.srcObject = null;
-    }
+    if (videoRef.current) videoRef.current.srcObject = null;
     setIsStreaming(false);
   }, [stopCamera]);
 
   useEffect(() => {
-    return () => {
-      handleStop();
-    };
+    return () => { handleStop(); };
   }, [handleStop]);
 
   if (!sessionId) {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center p-4">
-        <Card className="w-full max-w-md">
+      <div className="min-h-screen flex items-center justify-center p-4" style={{ background: 'var(--gradient-surface)' }}>
+        <Card className="w-full max-w-md glass-card neon-border border-0">
           <CardHeader>
-            <CardTitle className="text-base font-formal flex items-center gap-2">
-              <Link2 className="h-4 w-4 text-primary" /> Invalid Mobile Link
+            <CardTitle className="text-sm font-formal flex items-center gap-2">
+              <Link2 className="h-4 w-4 text-destructive" />
+              <span className="gradient-text-danger">Invalid Session</span>
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-sm text-muted-foreground">
-              Please scan the QR code from the dashboard to join a valid real-time session.
+            <p className="text-xs text-muted-foreground/60">
+              Scan the QR code from the dashboard to join a valid real-time monitoring session.
             </p>
           </CardContent>
         </Card>
@@ -98,27 +94,49 @@ export default function MobileCamera() {
   }
 
   return (
-    <div className="min-h-screen bg-background p-4">
+    <div className="min-h-screen p-4 grid-bg" style={{ background: 'var(--gradient-surface)' }}>
       <div className="mx-auto w-full max-w-xl space-y-4">
-        <Card className="border-border/60 bg-card/95 backdrop-blur-sm">
-          <CardHeader className="pb-3">
-            <CardTitle className="text-base font-formal flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-2">
-                <Smartphone className="h-4 w-4 text-primary" /> Mobile Skeleton Stream
+        {/* Header */}
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <div className="w-8 h-8 rounded-xl bg-primary/10 neon-border flex items-center justify-center">
+              <Activity className="h-4 w-4 text-primary" />
+            </div>
+            <div>
+              <p className="text-xs font-formal font-bold gradient-text">Mobile Stream</p>
+              <p className="text-[8px] text-muted-foreground/40">Vitals-Vision AI</p>
+            </div>
+          </div>
+          <Badge
+            variant={isConnected ? 'default' : 'secondary'}
+            className={cn('text-[9px] gap-1', isConnected && 'bg-success neon-border')}
+          >
+            {isConnected ? <Wifi className="h-2.5 w-2.5" /> : <WifiOff className="h-2.5 w-2.5" />}
+            {isConnected ? 'Linked' : 'Waiting'}
+          </Badge>
+        </div>
+
+        <Card className="glass-card neon-border border-0 overflow-hidden">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-xs font-formal flex items-center justify-between">
+              <span className="flex items-center gap-2">
+                <Smartphone className="h-3.5 w-3.5 text-primary" />
+                <span className="gradient-text">Skeleton Stream</span>
               </span>
-              <Badge variant={isConnected ? 'default' : 'secondary'} className={cn('text-[10px]', isConnected && 'bg-success')}>
-                {isConnected ? <Wifi className="h-3 w-3 mr-1" /> : <WifiOff className="h-3 w-3 mr-1" />}
-                {isConnected ? 'Linked to Dashboard' : 'Waiting Dashboard'}
-              </Badge>
+              <div className="flex items-center gap-1.5">
+                <Badge variant="outline" className="text-[8px] gap-1 neon-border">
+                  <Shield className="h-2.5 w-2.5" /> Privacy
+                </Badge>
+              </div>
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
-            <div className="rounded-lg border border-border/70 bg-muted/40 px-3 py-2">
-              <p className="text-[11px] text-muted-foreground">Session ID</p>
-              <p className="text-sm font-semibold tracking-wide">{sessionId}</p>
+            <div className="rounded-lg bg-muted/20 border border-border/20 px-3 py-2">
+              <p className="text-[9px] text-muted-foreground/40 uppercase tracking-wider">Session</p>
+              <p className="text-sm font-bold font-mono tracking-widest text-primary/80">{sessionId}</p>
             </div>
 
-            <div className="relative aspect-[3/4] overflow-hidden rounded-xl bg-camera-bg">
+            <div className="relative aspect-[3/4] overflow-hidden rounded-xl bg-muted/10 border border-border/20">
               <video
                 ref={videoRef}
                 className="absolute inset-0 h-full w-full object-cover opacity-0 pointer-events-none"
@@ -133,28 +151,64 @@ export default function MobileCamera() {
               />
 
               {!isStreaming && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-6 text-center">
-                  <Camera className="h-12 w-12 text-muted-foreground/40" />
-                  <p className="text-sm text-muted-foreground">Start mobile camera to publish 33-point live skeleton.</p>
-                  {error && <p className="text-xs text-destructive">{error}</p>}
-                  <Button onClick={handleStart} className="gap-2" disabled={isLoading}>
+                <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 p-6 text-center">
+                  <div className="p-4 rounded-2xl bg-primary/5 neon-border animate-float">
+                    <Camera className="h-10 w-10 text-primary/40" />
+                  </div>
+                  <div>
+                    <p className="text-sm font-formal font-semibold gradient-text mb-1">Start Mobile Camera</p>
+                    <p className="text-[10px] text-muted-foreground/40 max-w-xs">
+                      AI maps 33 body landmarks and streams skeleton data to your dashboard in real-time.
+                    </p>
+                  </div>
+                  {error && (
+                    <p className="text-[10px] text-destructive bg-destructive/10 border border-destructive/20 rounded-lg px-3 py-1.5">{error}</p>
+                  )}
+                  <Button
+                    onClick={handleStart}
+                    className="gap-2 neon-border bg-primary/10 text-primary hover:bg-primary/20 active:scale-95 transition-transform"
+                    disabled={isLoading}
+                  >
                     <Video className="h-4 w-4" />
-                    {isLoading ? 'Loading AI...' : 'Start Mobile Camera'}
+                    {isLoading ? 'Loading AI Model...' : 'Start Camera'}
                   </Button>
                 </div>
               )}
 
               {isStreaming && (
-                <div className="absolute inset-x-2 bottom-2 flex items-center justify-between rounded-lg bg-background/70 p-2 backdrop-blur-sm">
+                <div className="absolute inset-x-2 bottom-2 flex items-center justify-between rounded-xl glass-card neon-border p-2.5">
                   <div className="space-y-0.5">
-                    <p className="text-[11px] font-medium">
-                      {currentPose.isPersonDetected ? 'Person detected' : 'Scanning'}
-                    </p>
-                    <p className="text-[10px] text-muted-foreground">
-                      Confidence {(currentPose.confidence * 100).toFixed(0)}% • Movement {(currentPose.movementScore * 100).toFixed(0)}%
-                    </p>
+                    <div className="flex items-center gap-1.5">
+                      <span className={cn(
+                        'inline-flex items-center gap-1 px-2 py-0.5 rounded text-[9px] font-medium',
+                        currentPose.isFallDetected
+                          ? 'bg-destructive/20 text-destructive'
+                          : currentPose.isPersonDetected
+                            ? 'bg-success/20 text-success'
+                            : 'bg-muted/40 text-muted-foreground'
+                      )}>
+                        <span className={cn('w-1.5 h-1.5 rounded-full', currentPose.isFallDetected ? 'bg-destructive animate-ping' : 'bg-current')} />
+                        {currentPose.isFallDetected ? 'FALL' : currentPose.isPersonDetected ? 'Tracking' : 'Scanning'}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-[8px] text-muted-foreground/50 font-mono">
+                        {(currentPose.confidence * 100).toFixed(0)}% conf
+                      </span>
+                      <span className="text-[8px] text-muted-foreground/50 font-mono">
+                        {(currentPose.movementScore * 100).toFixed(0)}% mvt
+                      </span>
+                      <span className="text-[8px] text-muted-foreground/50 font-mono">
+                        {currentPose.torsoAngle.toFixed(0)}°
+                      </span>
+                    </div>
                   </div>
-                  <Button variant="destructive" size="sm" onClick={handleStop} className="gap-1 text-xs">
+                  <Button
+                    variant="destructive"
+                    size="sm"
+                    onClick={handleStop}
+                    className="gap-1 text-[10px] h-7 active:scale-95 transition-transform"
+                  >
                     <VideoOff className="h-3 w-3" /> Stop
                   </Button>
                 </div>
