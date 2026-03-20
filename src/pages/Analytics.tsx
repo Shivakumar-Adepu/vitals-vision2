@@ -6,8 +6,8 @@ import { AlertSummaryCards } from '@/components/analytics/AlertSummaryCards';
 import { VitalsHistoryChart } from '@/components/analytics/VitalsHistoryChart';
 import { FallHistoryChart } from '@/components/analytics/FallHistoryChart';
 import { EmergencyTimeline } from '@/components/analytics/EmergencyTimeline';
+import { PatientTimeline } from '@/components/dashboard/PatientTimeline';
 import { PageTransition, staggerItem } from '@/components/PageTransition';
-import { Badge } from '@/components/ui/badge';
 import { BarChart3 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import type { Tables } from '@/integrations/supabase/types';
@@ -45,7 +45,7 @@ export default function Analytics() {
             </div>
             <div>
               <h2 className="text-xl font-bold font-formal gradient-text">Analytics & History</h2>
-              <p className="text-[10px] text-muted-foreground">Historical data analysis and trends</p>
+              <p className="text-[10px] text-muted-foreground/50">Historical data analysis and trends</p>
             </div>
             <div className="h-px flex-1 bg-gradient-to-r from-primary/20 to-transparent" />
           </motion.div>
@@ -57,8 +57,9 @@ export default function Analytics() {
             <FallHistoryChart alerts={alerts} loading={loading} />
           </div>
 
-          <div className="mt-6">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-6">
             <EmergencyTimeline alerts={alerts} loading={loading} />
+            <PatientTimeline />
           </div>
         </main>
       </PageTransition>
