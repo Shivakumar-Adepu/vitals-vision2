@@ -14,6 +14,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { PageTransition, staggerItem } from '@/components/PageTransition';
+import type { AdvancedDetectionResult } from '@/hooks/useAdvancedAIDetection';
 
 interface PatientFeed {
   id: string;
@@ -28,7 +29,7 @@ function generateSessionId() {
   return Math.random().toString(36).slice(2, 12).toUpperCase();
 }
 
-function PatientMonitorCard({ feed, onRemove }: { feed: PatientFeed; onRemove: (id: string) => void }) {
+function PatientMonitorCard({ feed, onRemove, onAIResult }: { feed: PatientFeed; onRemove: (id: string) => void; onAIResult?: (result: AdvancedDetectionResult) => void }) {
   const mobileUrl = useMemo(() => {
     if (typeof window === 'undefined') return `/mobile-camera?session=${feed.sessionId}`;
     return `${window.location.origin}/mobile-camera?session=${feed.sessionId}`;
@@ -38,10 +39,10 @@ function PatientMonitorCard({ feed, onRemove }: { feed: PatientFeed; onRemove: (
 
   return (
     <motion.div
-      initial={{ opacity: 0, scale: 0.97, filter: 'blur(4px)' }}
-      animate={{ opacity: 1, scale: 1, filter: 'blur(0px)' }}
-      exit={{ opacity: 0, scale: 0.97, filter: 'blur(4px)' }}
-      transition={{ duration: 0.4 }}
+      initial={{ opacity: 0, scale: 0.97 }}
+      animate={{ opacity: 1, scale: 1 }}
+      exit={{ opacity: 0, scale: 0.97 }}
+      transition={{ duration: 0.3 }}
       className="space-y-3"
     >
       <div className="flex items-center justify-between">
@@ -54,13 +55,14 @@ function PatientMonitorCard({ feed, onRemove }: { feed: PatientFeed; onRemove: (
             {isMobileConnected ? 'Live' : 'Waiting'}
           </Badge>
         </div>
-        <Button variant="ghost" size="icon" className="h-6 w-6 text-muted-foreground hover:text-destructive active:scale-95 transition-transform" onClick={() => onRemove(feed.id)}>
+        <Button variant="ghost" size="icon" className="h-6 w-6 text-muted-foreground hover:text-destructive" onClick={() => onRemove(feed.id)}>
           <X className="h-3.5 w-3.5" />
         </Button>
       </div>
       <LiveCameraFeed
         currentStatus="normal"
         roomNumber={feed.roomNumber}
+        onAIResult={onAIResult}
         remotePose={remotePose ?? undefined}
         mobileConnected={isMobileConnected}
       />
@@ -86,6 +88,14 @@ const AlertLogPage = () => {
 
   const { createAlert } = useRealtimeAlerts();
 
+  const handleAIResult = useCallback((result: AdvancedDetectionResult) => {
+    if (result.isEmergency && result.problems.length > 0) {
+      const alertType = result.problems.includes('fall') ? 'Fall' as const :
+                        result.problems.includes('seizure') ? 'Seizure' as const : 'Respiratory' as const;
+      createAlert(alertType, result.confidence);
+    }
+  }, [createAlert]);
+
   const addFeed = useCallback(() => {
     const rooms = ['ICU-102', 'ICU-103', 'Ward-A3', 'Ward-B7', 'ER-05', 'ICU-201'];
     const roomNum = feeds.length;
@@ -107,8 +117,7 @@ const AlertLogPage = () => {
     <div className="min-h-screen grid-bg" style={{ background: 'var(--gradient-surface)' }}>
       <Header />
       <PageTransition>
-        <main className="container mx-auto px-4 py-6 space-y-8">
-          {/* Multi-Patient Skeleton Monitoring */}
+        <main className="container mx-auto px-4 py-6 space-y-6">
           <motion.section variants={staggerItem}>
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-3">
@@ -116,11 +125,9 @@ const AlertLogPage = () => {
                   <Camera className="h-5 w-5 text-primary" />
                 </div>
                 <div>
-                  <h2 className="text-lg font-formal font-bold gradient-text">
-                    Multi-Patient Monitoring
-                  </h2>
+                  <h2 className="text-lg font-formal font-bold gradient-text">Multi-Patient AI Monitoring</h2>
                   <p className="text-[10px] text-muted-foreground/50">
-                    Real-time skeleton tracking • QR mobile connect • CCTV integration
+                    Fall • Seizure • Respiratory • rPPG Vitals • Behavioral Analysis
                   </p>
                 </div>
                 <div className="h-px flex-1 bg-gradient-to-r from-primary/20 to-transparent ml-3" />
@@ -133,41 +140,35 @@ const AlertLogPage = () => {
                 <Button
                   variant="outline"
                   size="sm"
-                  className="gap-1.5 text-xs neon-border hover:bg-primary/10 active:scale-95 transition-transform"
+                  className="gap-1.5 text-xs neon-border hover:bg-primary/10"
                   onClick={addFeed}
                 >
-                  <Plus className="h-3.5 w-3.5" />
-                  Add Patient
+                  <Plus className="h-3.5 w-3.5" /> Add Patient
                 </Button>
               </div>
             </div>
 
-            <div className={`grid gap-6 ${
+            <div className={`grid gap-5 ${
               feeds.length === 1 ? 'grid-cols-1 max-w-3xl' :
               feeds.length === 2 ? 'grid-cols-1 lg:grid-cols-2' :
               'grid-cols-1 lg:grid-cols-2 xl:grid-cols-3'
             }`}>
               <AnimatePresence mode="popLayout">
                 {feeds.map(feed => (
-                  <PatientMonitorCard key={feed.id} feed={feed} onRemove={removeFeed} />
+                  <PatientMonitorCard key={feed.id} feed={feed} onRemove={removeFeed} onAIResult={handleAIResult} />
                 ))}
               </AnimatePresence>
             </div>
           </motion.section>
 
-          {/* CCTV Integration */}
           <motion.section variants={staggerItem}>
             <div className="flex items-center gap-3 mb-4">
               <div className="p-2 rounded-xl bg-accent/10 neon-border">
                 <Monitor className="h-5 w-5 text-accent" />
               </div>
               <div>
-                <h2 className="text-lg font-formal font-bold gradient-text">
-                  CCTV Integration
-                </h2>
-                <p className="text-[10px] text-muted-foreground/50">
-                  Connect hospital IP cameras for direct skeleton monitoring
-                </p>
+                <h2 className="text-lg font-formal font-bold gradient-text">CCTV Integration</h2>
+                <p className="text-[10px] text-muted-foreground/50">Connect hospital IP cameras</p>
               </div>
               <div className="h-px flex-1 bg-gradient-to-r from-accent/20 to-transparent ml-3" />
             </div>
@@ -179,8 +180,7 @@ const AlertLogPage = () => {
             </div>
           </motion.section>
 
-          {/* Alerts + Contacts + Timeline */}
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
             <motion.div variants={staggerItem} className="lg:col-span-2">
               <EmergencyAlertLog />
             </motion.div>
@@ -193,9 +193,7 @@ const AlertLogPage = () => {
           <footer className="text-center pb-6">
             <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full glass-card neon-border">
               <div className="w-1.5 h-1.5 rounded-full bg-success animate-status-pulse" />
-              <p className="text-[9px] text-muted-foreground/40">
-                Vitals-Vision AI — Multi-patient skeleton monitoring for hospital wards
-              </p>
+              <p className="text-[9px] text-muted-foreground/40">Vitals-Vision AI — Multi-patient monitoring</p>
             </div>
           </footer>
         </main>
