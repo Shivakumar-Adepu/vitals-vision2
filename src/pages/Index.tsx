@@ -47,22 +47,22 @@ const Index = () => {
   }, [createAlert]);
 
   return (
-    <div className="min-h-screen grid-bg" style={{ background: 'var(--gradient-surface)' }}>
+    <div className="min-h-screen bg-background">
       <Header />
       <PageTransition>
         <main className="container mx-auto px-4 py-6">
           <motion.div variants={staggerItem} className="mb-6 flex items-center gap-3">
             <div className="flex items-center gap-3">
-              <div className="p-2 rounded-xl bg-primary/10 neon-border">
+              <div className="p-2.5 rounded-xl bg-primary/10 border border-primary/20">
                 <Activity className="h-5 w-5 text-primary" />
               </div>
               <div>
                 <h2 className="text-xl font-bold font-formal gradient-text">Command Center</h2>
-                <p className="text-[10px] text-muted-foreground/50">Multi-AI patient monitoring • Fall • Seizure • Respiratory • Vitals</p>
+                <p className="text-xs text-muted-foreground">Multi-AI patient monitoring • Fall • Seizure • Respiratory • Vitals</p>
               </div>
             </div>
-            <div className="h-px flex-1 bg-gradient-to-r from-primary/20 to-transparent" />
-            <Badge variant="outline" className="text-[10px] neon-border text-primary gap-1 animate-glow-pulse">
+            <div className="h-px flex-1 bg-gradient-to-r from-border to-transparent" />
+            <Badge variant="outline" className="text-[10px] border-success/30 text-success gap-1">
               <div className="w-1.5 h-1.5 rounded-full bg-success animate-status-pulse" />
               Live
             </Badge>
@@ -103,15 +103,6 @@ const Index = () => {
           <motion.section variants={staggerItem} className="mt-6">
             <EmergencyAlertLog />
           </motion.section>
-
-          <footer className="mt-10 text-center pb-6">
-            <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full glass-card neon-border">
-              <div className="w-1.5 h-1.5 rounded-full bg-success animate-status-pulse" />
-              <p className="text-[9px] text-muted-foreground/40">
-                Vitals-Vision AI — Non-invasive multi-AI monitoring
-              </p>
-            </div>
-          </footer>
         </main>
       </PageTransition>
     </div>

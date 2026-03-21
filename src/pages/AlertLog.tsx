@@ -45,38 +45,44 @@ function PatientMonitorCard({ feed, onRemove, onAIResult }: { feed: PatientFeed;
       transition={{ duration: 0.3 }}
       className="space-y-3"
     >
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <Badge variant="outline" className="text-[10px] neon-border font-mono">
-            {feed.roomNumber}
-          </Badge>
-          <Badge variant={isMobileConnected ? 'default' : 'secondary'} className="text-[10px] gap-1">
-            <Wifi className="h-3 w-3" />
-            {isMobileConnected ? 'Live' : 'Waiting'}
-          </Badge>
-        </div>
-        <Button variant="ghost" size="icon" className="h-6 w-6 text-muted-foreground hover:text-destructive" onClick={() => onRemove(feed.id)}>
-          <X className="h-3.5 w-3.5" />
-        </Button>
-      </div>
-      <LiveCameraFeed
-        currentStatus="normal"
-        roomNumber={feed.roomNumber}
-        onAIResult={onAIResult}
-        remotePose={remotePose ?? undefined}
-        mobileConnected={isMobileConnected}
-      />
-      <QRScanner
-        sessionId={feed.sessionId}
-        mobileUrl={mobileUrl}
-        isMobileConnected={isMobileConnected}
-        lastSeenAt={lastSeenAt}
-      />
-      <PatientTimeline
-        sessionId={feed.sessionId}
-        roomNumber={feed.roomNumber}
-        compact
-      />
+      <Card className="border border-border shadow-sm">
+        <CardHeader className="pb-2 px-4 pt-3">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Badge variant="outline" className="text-[10px] font-mono">
+                {feed.roomNumber}
+              </Badge>
+              <Badge variant={isMobileConnected ? 'default' : 'secondary'} className="text-[10px] gap-1">
+                <Wifi className="h-3 w-3" />
+                {isMobileConnected ? 'Live' : 'Waiting'}
+              </Badge>
+            </div>
+            <Button variant="ghost" size="icon" className="h-6 w-6 text-muted-foreground hover:text-destructive" onClick={() => onRemove(feed.id)}>
+              <X className="h-3.5 w-3.5" />
+            </Button>
+          </div>
+        </CardHeader>
+        <CardContent className="px-4 pb-4 space-y-3">
+          <LiveCameraFeed
+            currentStatus="normal"
+            roomNumber={feed.roomNumber}
+            onAIResult={onAIResult}
+            remotePose={remotePose ?? undefined}
+            mobileConnected={isMobileConnected}
+          />
+          <QRScanner
+            sessionId={feed.sessionId}
+            mobileUrl={mobileUrl}
+            isMobileConnected={isMobileConnected}
+            lastSeenAt={lastSeenAt}
+          />
+          <PatientTimeline
+            sessionId={feed.sessionId}
+            roomNumber={feed.roomNumber}
+            compact
+          />
+        </CardContent>
+      </Card>
     </motion.div>
   );
 }
@@ -114,33 +120,33 @@ const AlertLogPage = () => {
   }, []);
 
   return (
-    <div className="min-h-screen grid-bg" style={{ background: 'var(--gradient-surface)' }}>
+    <div className="min-h-screen bg-background">
       <Header />
       <PageTransition>
         <main className="container mx-auto px-4 py-6 space-y-6">
           <motion.section variants={staggerItem}>
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-3">
-                <div className="p-2 rounded-xl bg-primary/10 neon-border">
+                <div className="p-2.5 rounded-xl bg-primary/10 border border-primary/20">
                   <Camera className="h-5 w-5 text-primary" />
                 </div>
                 <div>
                   <h2 className="text-lg font-formal font-bold gradient-text">Multi-Patient AI Monitoring</h2>
-                  <p className="text-[10px] text-muted-foreground/50">
+                  <p className="text-xs text-muted-foreground">
                     Fall • Seizure • Respiratory • rPPG Vitals • Behavioral Analysis
                   </p>
                 </div>
-                <div className="h-px flex-1 bg-gradient-to-r from-primary/20 to-transparent ml-3" />
+                <div className="h-px flex-1 bg-gradient-to-r from-border to-transparent ml-3" />
               </div>
               <div className="flex items-center gap-2">
-                <Badge variant="outline" className="text-[10px] font-mono gap-1 neon-border">
+                <Badge variant="outline" className="text-[10px] font-mono gap-1">
                   <Users className="h-3 w-3" />
                   {feeds.length} Feed{feeds.length > 1 ? 's' : ''}
                 </Badge>
                 <Button
-                  variant="outline"
+                  variant="default"
                   size="sm"
-                  className="gap-1.5 text-xs neon-border hover:bg-primary/10"
+                  className="gap-1.5 text-xs"
                   onClick={addFeed}
                 >
                   <Plus className="h-3.5 w-3.5" /> Add Patient
@@ -163,14 +169,14 @@ const AlertLogPage = () => {
 
           <motion.section variants={staggerItem}>
             <div className="flex items-center gap-3 mb-4">
-              <div className="p-2 rounded-xl bg-accent/10 neon-border">
+              <div className="p-2.5 rounded-xl bg-accent/10 border border-accent/20">
                 <Monitor className="h-5 w-5 text-accent" />
               </div>
               <div>
                 <h2 className="text-lg font-formal font-bold gradient-text">CCTV Integration</h2>
-                <p className="text-[10px] text-muted-foreground/50">Connect hospital IP cameras</p>
+                <p className="text-xs text-muted-foreground">Connect hospital IP cameras</p>
               </div>
-              <div className="h-px flex-1 bg-gradient-to-r from-accent/20 to-transparent ml-3" />
+              <div className="h-px flex-1 bg-gradient-to-r from-border to-transparent ml-3" />
             </div>
             <div className="max-w-2xl">
               <CCTVConnector
@@ -189,13 +195,6 @@ const AlertLogPage = () => {
               <PatientTimeline />
             </motion.div>
           </div>
-
-          <footer className="text-center pb-6">
-            <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full glass-card neon-border">
-              <div className="w-1.5 h-1.5 rounded-full bg-success animate-status-pulse" />
-              <p className="text-[9px] text-muted-foreground/40">Vitals-Vision AI — Multi-patient monitoring</p>
-            </div>
-          </footer>
         </main>
       </PageTransition>
     </div>

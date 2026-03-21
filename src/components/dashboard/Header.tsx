@@ -1,4 +1,4 @@
-import { Activity, Shield, Clock, Menu, LogOut, User, Settings, BarChart3, AlertTriangle, Watch, Home } from 'lucide-react';
+import { Activity, Clock, Menu, LogOut, User, Settings, BarChart3, AlertTriangle, Watch, Home } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
@@ -33,7 +33,7 @@ export function Header() {
   }, []);
 
   return (
-    <header className="border-b border-border/20 bg-card/60 backdrop-blur-xl sticky top-0 z-50">
+    <header className="border-b border-border bg-card/90 backdrop-blur-xl sticky top-0 z-50 shadow-sm">
       <div className="h-[2px] w-full" style={{ background: 'var(--gradient-primary)' }} />
       
       <div className="container mx-auto px-4 py-2.5">
@@ -46,9 +46,9 @@ export function Header() {
                   <Menu className="h-4 w-4" />
                 </Button>
               </SheetTrigger>
-              <SheetContent side="left" className="w-64 bg-card/95 backdrop-blur-xl border-border/30">
+              <SheetContent side="left" className="w-64 bg-card border-border">
                 <div className="flex items-center gap-2 mb-8 mt-2">
-                  <div className="w-9 h-9 rounded-xl bg-primary/10 neon-border flex items-center justify-center">
+                  <div className="w-9 h-9 rounded-xl bg-primary/10 flex items-center justify-center">
                     <Activity className="h-5 w-5 text-primary" />
                   </div>
                   <span className="font-bold font-formal text-sm gradient-text">Vitals-Vision</span>
@@ -61,8 +61,8 @@ export function Header() {
                       className={cn(
                         'flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-all',
                         location.pathname === link.to
-                          ? 'bg-primary/10 text-primary neon-border font-medium'
-                          : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground'
+                          ? 'bg-primary/10 text-primary font-medium'
+                          : 'text-muted-foreground hover:bg-muted hover:text-foreground'
                       )}
                     >
                       <link.icon className="h-4 w-4" />
@@ -75,20 +75,20 @@ export function Header() {
 
             <Link to="/" className="flex items-center gap-2.5 group">
               <div className="relative">
-                <div className="w-9 h-9 rounded-xl bg-primary/10 neon-border flex items-center justify-center group-hover:bg-primary/20 transition-colors">
+                <div className="w-9 h-9 rounded-xl bg-primary/10 flex items-center justify-center group-hover:bg-primary/20 transition-colors">
                   <Activity className="h-5 w-5 text-primary" />
                 </div>
                 <div className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 bg-success rounded-full border-2 border-card animate-status-pulse" />
               </div>
               <div className="hidden sm:block">
                 <h1 className="text-sm font-bold font-formal gradient-text leading-tight tracking-wide">VITALS-VISION</h1>
-                <p className="text-[9px] text-muted-foreground/60 tracking-widest uppercase">AI Healthcare</p>
+                <p className="text-[9px] text-muted-foreground tracking-widest uppercase">AI Healthcare</p>
               </div>
             </Link>
           </div>
 
           {/* Desktop Nav */}
-          <nav className="hidden md:flex items-center gap-0.5 p-1 rounded-xl bg-muted/20 border border-border/20">
+          <nav className="hidden md:flex items-center gap-0.5 p-1 rounded-xl bg-muted/50 border border-border">
             {navLinks.map(link => (
               <Link
                 key={link.to}
@@ -96,8 +96,8 @@ export function Header() {
                 className={cn(
                   'flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-medium transition-all',
                   location.pathname === link.to
-                    ? 'bg-primary/15 text-primary shadow-sm neon-border'
-                    : 'text-muted-foreground hover:bg-muted/40 hover:text-foreground'
+                    ? 'bg-primary text-primary-foreground shadow-sm'
+                    : 'text-muted-foreground hover:bg-muted hover:text-foreground'
                 )}
               >
                 <link.icon className="h-3.5 w-3.5" />
@@ -110,8 +110,8 @@ export function Header() {
           <div className="flex items-center gap-2">
             <ThemeToggle />
             
-            <div className="hidden lg:flex items-center gap-2 px-2.5 py-1 rounded-lg bg-muted/20 border border-border/20">
-              <Clock className="h-3 w-3 text-primary/60" />
+            <div className="hidden lg:flex items-center gap-2 px-2.5 py-1 rounded-lg bg-muted/50 border border-border">
+              <Clock className="h-3 w-3 text-primary" />
               <span className="text-[10px] font-mono text-muted-foreground tracking-wider">
                 {currentTime.toLocaleTimeString('en-US', { hour12: false })}
               </span>
@@ -120,8 +120,8 @@ export function Header() {
             {user && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="sm" className="gap-2 h-8 px-2 hover:bg-muted/40">
-                    <div className="w-7 h-7 rounded-lg bg-primary/10 neon-border flex items-center justify-center">
+                  <Button variant="ghost" size="sm" className="gap-2 h-8 px-2 hover:bg-muted">
+                    <div className="w-7 h-7 rounded-lg bg-primary/10 flex items-center justify-center">
                       <User className="h-3.5 w-3.5 text-primary" />
                     </div>
                     <span className="hidden sm:inline text-[11px] max-w-[80px] truncate text-muted-foreground">
@@ -129,18 +129,18 @@ export function Header() {
                     </span>
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-48 glass-card border-border/30">
+                <DropdownMenuContent align="end" className="w-48 bg-card border-border shadow-lg">
                   <div className="px-2 py-1.5">
                     <p className="text-xs font-medium truncate">{profile?.full_name || 'Operator'}</p>
                     <p className="text-[10px] text-muted-foreground truncate">{user.email}</p>
                   </div>
-                  <DropdownMenuSeparator className="bg-border/30" />
+                  <DropdownMenuSeparator />
                   <DropdownMenuItem asChild>
                     <Link to="/settings" className="cursor-pointer text-xs">
                       <Settings className="h-3.5 w-3.5 mr-2" /> Settings
                     </Link>
                   </DropdownMenuItem>
-                  <DropdownMenuSeparator className="bg-border/30" />
+                  <DropdownMenuSeparator />
                   <DropdownMenuItem onClick={signOut} className="text-destructive cursor-pointer text-xs">
                     <LogOut className="h-3.5 w-3.5 mr-2" /> Sign Out
                   </DropdownMenuItem>

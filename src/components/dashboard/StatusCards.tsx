@@ -1,4 +1,4 @@
-import { Users, AlertTriangle, Activity, Shield, Zap, TrendingUp } from 'lucide-react';
+import { Users, AlertTriangle, Zap, Shield } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 
@@ -15,8 +15,7 @@ export function StatusCards({ patientsMonitored, activeAlerts, systemHealth }: S
       value: patientsMonitored,
       icon: Users,
       color: 'text-primary',
-      glowColor: 'hsl(195 100% 50% / 0.1)',
-      borderClass: 'neon-border',
+      bgColor: 'bg-primary/10',
       description: 'Active sessions',
     },
     {
@@ -24,8 +23,7 @@ export function StatusCards({ patientsMonitored, activeAlerts, systemHealth }: S
       value: activeAlerts,
       icon: AlertTriangle,
       color: activeAlerts > 0 ? 'text-destructive' : 'text-success',
-      glowColor: activeAlerts > 0 ? 'hsl(0 85% 60% / 0.1)' : 'hsl(160 84% 45% / 0.1)',
-      borderClass: activeAlerts > 0 ? 'neon-danger' : 'neon-border',
+      bgColor: activeAlerts > 0 ? 'bg-destructive/10' : 'bg-success/10',
       description: activeAlerts > 0 ? 'Immediate action' : 'All clear',
       pulse: activeAlerts > 0,
     },
@@ -34,8 +32,7 @@ export function StatusCards({ patientsMonitored, activeAlerts, systemHealth }: S
       value: `${systemHealth.toFixed(1)}%`,
       icon: Zap,
       color: systemHealth > 95 ? 'text-success' : 'text-warning',
-      glowColor: 'hsl(160 84% 45% / 0.1)',
-      borderClass: 'neon-border',
+      bgColor: systemHealth > 95 ? 'bg-success/10' : 'bg-warning/10',
       description: 'Processing health',
     },
     {
@@ -43,8 +40,7 @@ export function StatusCards({ patientsMonitored, activeAlerts, systemHealth }: S
       value: 'ACTIVE',
       icon: Shield,
       color: 'text-accent',
-      glowColor: 'hsl(165 80% 45% / 0.1)',
-      borderClass: 'neon-border',
+      bgColor: 'bg-accent/10',
       description: 'Skeleton-only mode',
     },
   ];
@@ -55,29 +51,25 @@ export function StatusCards({ patientsMonitored, activeAlerts, systemHealth }: S
         <Card
           key={card.title}
           className={cn(
-            'relative overflow-hidden glass-card card-hover border-0',
-            card.borderClass,
-            card.pulse && 'animate-pulse-alert'
+            'relative overflow-hidden border border-border shadow-sm card-hover',
+            card.pulse && 'border-destructive/30 animate-pulse-alert'
           )}
         >
           <CardContent className="p-4 relative">
             <div className="flex items-start justify-between">
               <div className="space-y-1">
-                <p className="text-[10px] font-medium text-muted-foreground/70 tracking-widest uppercase">
+                <p className="text-[10px] font-medium text-muted-foreground tracking-widest uppercase">
                   {card.title}
                 </p>
                 <p className={cn('text-2xl lg:text-3xl font-bold font-formal tracking-tight', card.color)}>
                   {card.value}
                 </p>
-                <p className="text-[10px] text-muted-foreground/50">{card.description}</p>
+                <p className="text-[10px] text-muted-foreground">{card.description}</p>
               </div>
-              <div className={cn('p-2 rounded-lg', `bg-current/5`)} style={{ background: card.glowColor }}>
+              <div className={cn('p-2 rounded-lg', card.bgColor)}>
                 <card.icon className={cn('h-4 w-4', card.color)} />
               </div>
             </div>
-            
-            {/* Bottom accent line */}
-            <div className="absolute bottom-0 left-0 right-0 h-[1px]" style={{ background: `linear-gradient(90deg, transparent, ${card.glowColor}, transparent)` }} />
             
             {card.pulse && (
               <div className="absolute top-2 right-2">
