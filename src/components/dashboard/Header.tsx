@@ -1,9 +1,9 @@
-import { Activity, Shield, Clock, Menu, LogOut, User, Settings, BarChart3, AlertTriangle, Watch, Home, Zap } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
+import { Activity, Shield, Clock, Menu, LogOut, User, Settings, BarChart3, AlertTriangle, Watch, Home } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
+import { ThemeToggle } from '@/components/dashboard/ThemeToggle';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -33,11 +33,10 @@ export function Header() {
   }, []);
 
   return (
-    <header className="border-b border-border/20 bg-card/40 backdrop-blur-xl sticky top-0 z-50">
-      {/* Top accent line */}
-      <div className="h-[2px] w-full bg-gradient-to-r from-transparent via-primary/50 to-transparent" />
+    <header className="border-b border-border/20 bg-card/60 backdrop-blur-xl sticky top-0 z-50">
+      <div className="h-[2px] w-full" style={{ background: 'var(--gradient-primary)' }} />
       
-      <div className="container mx-auto px-4 py-3">
+      <div className="container mx-auto px-4 py-2.5">
         <div className="flex items-center justify-between">
           {/* Logo */}
           <div className="flex items-center gap-3">
@@ -89,7 +88,7 @@ export function Header() {
           </div>
 
           {/* Desktop Nav */}
-          <nav className="hidden md:flex items-center gap-0.5 p-1 rounded-xl bg-muted/30 border border-border/20">
+          <nav className="hidden md:flex items-center gap-0.5 p-1 rounded-xl bg-muted/20 border border-border/20">
             {navLinks.map(link => (
               <Link
                 key={link.to}
@@ -98,7 +97,7 @@ export function Header() {
                   'flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-medium transition-all',
                   location.pathname === link.to
                     ? 'bg-primary/15 text-primary shadow-sm neon-border'
-                    : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground'
+                    : 'text-muted-foreground hover:bg-muted/40 hover:text-foreground'
                 )}
               >
                 <link.icon className="h-3.5 w-3.5" />
@@ -108,10 +107,12 @@ export function Header() {
           </nav>
 
           {/* Right side */}
-          <div className="flex items-center gap-3">
-            <div className="hidden lg:flex items-center gap-2 px-3 py-1.5 rounded-lg bg-muted/30 border border-border/20">
+          <div className="flex items-center gap-2">
+            <ThemeToggle />
+            
+            <div className="hidden lg:flex items-center gap-2 px-2.5 py-1 rounded-lg bg-muted/20 border border-border/20">
               <Clock className="h-3 w-3 text-primary/60" />
-              <span className="text-[11px] font-mono text-muted-foreground tracking-wider">
+              <span className="text-[10px] font-mono text-muted-foreground tracking-wider">
                 {currentTime.toLocaleTimeString('en-US', { hour12: false })}
               </span>
             </div>
@@ -119,7 +120,7 @@ export function Header() {
             {user && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="sm" className="gap-2 h-8 px-2 hover:bg-muted/50">
+                  <Button variant="ghost" size="sm" className="gap-2 h-8 px-2 hover:bg-muted/40">
                     <div className="w-7 h-7 rounded-lg bg-primary/10 neon-border flex items-center justify-center">
                       <User className="h-3.5 w-3.5 text-primary" />
                     </div>
