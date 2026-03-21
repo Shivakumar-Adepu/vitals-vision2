@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
+import { toast } from 'sonner';
 
 export type EmergencyAlertType = 'Fall' | 'Seizure' | 'Respiratory';
 export type AlertStatus = 'Pending' | 'Resolved';
@@ -16,18 +17,14 @@ export interface EmergencyAlert {
   patientId?: string;
 }
 
-const ALERT_TYPES: EmergencyAlertType[] = ['Fall', 'Seizure', 'Respiratory'];
-
 export function useRealtimeAlerts() {
   const { user } = useAuth();
   const [alerts, setAlerts] = useState<EmergencyAlert[]>([]);
   const [connected, setConnected] = useState(false);
 
-  // Subscribe to real-time changes on alert_logs table
   useEffect(() => {
     if (!user) return;
 
-    // Load existing alerts
     supabase
       .from('alert_logs')
       .select('*')
@@ -51,7 +48,6 @@ export function useRealtimeAlerts() {
         }
       });
 
-    // Subscribe to realtime inserts/updates
     const channel = supabase
       .channel('alert-logs-realtime')
       .on(
@@ -76,6 +72,20 @@ export function useRealtimeAlerts() {
               patientId: row.patient_id ?? undefined,
             };
             setAlerts((prev) => [alert, ...prev].slice(0, 100));
+            
+            // Show toast notification
+            toast.error(`🚨 ${row.alert_type} Detected!`, {
+              description: `Room ${row.room_number || 'Unknown'} — Confidence ${(Number(row.confidence) * 100).toFixed(0)}%`,
+              duration: 10000,
+            });
+
+            // Browser notification
+            if ('Notification' in window && Notification.permission === 'granted') {
+              new Notification(`🚨 ${row.alert_type} Detected!`, {
+                body: `Room ${row.room_number || 'Unknown'} — Confidence ${(Number(row.confidence) * 100).toFixed(0)}%`,
+                tag: 'emergency-alert',
+              });
+            }
           } else if (payload.eventType === 'UPDATE') {
             const row = payload.new as any;
             setAlerts((prev) =>
@@ -89,6 +99,11 @@ export function useRealtimeAlerts() {
       .subscribe((status) => {
         setConnected(status === 'SUBSCRIBED');
       });
+
+    // Request notification permission
+    if ('Notification' in window && Notification.permission === 'default') {
+      Notification.requestPermission();
+    }
 
     return () => {
       supabase.removeChannel(channel);
@@ -119,43 +134,47 @@ export function useRealtimeAlerts() {
       patientId?: string
     ) => {
       if (!user) return;
-      const isHighPriority = confidence >= 0.9;
 
-      const { data, error } = await supabase
-        .from('alert_logs')
-        .insert({
+      try {
+        // Call edge function which handles notification + alert creation
+        const { data: funcData, error: funcError } = await supabase.functions.invoke(
+          'send-alert-notification',
+          {
+            body: {
+              alert_type: alertType,
+              confidence,
+              room_number: roomNumber || 'ICU-101',
+              user_id: user.id,
+            },
+          }
+        );
+
+        if (funcError) {
+          console.warn('Edge function failed, creating alert directly:', funcError);
+          // Fallback: create alert directly
+          await supabase.from('alert_logs').insert({
+            user_id: user.id,
+            alert_type: alertType,
+            confidence,
+            is_high_priority: confidence >= 0.9,
+            room_number: roomNumber || 'ICU-101',
+            patient_id: patientId || `P-${Math.floor(Math.random() * 9000 + 1000)}`,
+            status: 'Pending' as const,
+          });
+        }
+
+        return funcData;
+      } catch (err) {
+        console.error('Alert creation error:', err);
+        // Fallback
+        await supabase.from('alert_logs').insert({
           user_id: user.id,
           alert_type: alertType,
           confidence,
-          is_high_priority: isHighPriority,
+          is_high_priority: confidence >= 0.9,
           room_number: roomNumber || 'ICU-101',
           patient_id: patientId || `P-${Math.floor(Math.random() * 9000 + 1000)}`,
           status: 'Pending' as const,
-        })
-        .select()
-        .single();
-
-      if (data) {
-        // Also notify contacts
-        notifyContacts(alertType, confidence, roomNumber || 'ICU-101');
-      }
-
-      return data;
-    },
-    [user]
-  );
-
-  // Send browser notification + try to notify contacts
-  const notifyContacts = useCallback(
-    async (alertType: EmergencyAlertType, confidence: number, room: string) => {
-      if (!user) return;
-
-      // Browser notification
-      if ('Notification' in window && Notification.permission === 'granted') {
-        new Notification(`🚨 ${alertType} Detected!`, {
-          body: `Room ${room} — Confidence ${(confidence * 100).toFixed(0)}%`,
-          icon: '/placeholder.svg',
-          tag: 'emergency-alert',
         });
       }
     },
