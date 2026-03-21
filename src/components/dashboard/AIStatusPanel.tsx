@@ -7,12 +7,12 @@ import type { AdvancedDetectionResult, DetectedProblem } from '@/hooks/useAdvanc
 const problemConfig: Record<DetectedProblem, { icon: typeof Brain; label: string; color: string }> = {
   fall: { icon: AlertTriangle, label: 'Fall Detected', color: 'text-destructive' },
   seizure: { icon: Zap, label: 'Seizure Detected', color: 'text-warning' },
-  labored_breathing: { icon: Wind, label: 'Labored Breathing', color: 'text-orange-400' },
-  out_of_bed: { icon: Eye, label: 'Out of Bed', color: 'text-yellow-400' },
-  delirium: { icon: Brain, label: 'Behavioral Alert', color: 'text-purple-400' },
-  sleep_disorder: { icon: Activity, label: 'Sleep Disturbance', color: 'text-blue-400' },
-  abnormal_heart_rate: { icon: HeartPulse, label: 'Abnormal HR', color: 'text-red-400' },
-  low_spo2: { icon: Wind, label: 'Low SpO2', color: 'text-orange-400' },
+  labored_breathing: { icon: Wind, label: 'Labored Breathing', color: 'text-destructive' },
+  out_of_bed: { icon: Eye, label: 'Out of Bed', color: 'text-warning' },
+  delirium: { icon: Brain, label: 'Behavioral Alert', color: 'text-secondary' },
+  sleep_disorder: { icon: Activity, label: 'Sleep Disturbance', color: 'text-primary' },
+  abnormal_heart_rate: { icon: HeartPulse, label: 'Abnormal HR', color: 'text-destructive' },
+  low_spo2: { icon: Wind, label: 'Low SpO2', color: 'text-destructive' },
   none: { icon: Activity, label: 'Normal', color: 'text-success' },
 };
 
@@ -31,10 +31,10 @@ export function AIStatusPanel({ result, compact = false }: AIStatusPanelProps) {
   ];
 
   const aiScores = [
-    { label: 'Fall', score: result.fallScore, color: 'bg-destructive' },
-    { label: 'Seizure', score: result.seizureScore, color: 'bg-warning' },
-    { label: 'Breathing', score: result.breathingScore, color: 'bg-orange-400' },
-    { label: 'Delirium', score: result.deliriumScore, color: 'bg-purple-400' },
+    { label: 'Fall', score: result.fallScore, danger: result.fallScore > 0.5 },
+    { label: 'Seizure', score: result.seizureScore, danger: result.seizureScore > 0.5 },
+    { label: 'Breathing', score: result.breathingScore, danger: result.breathingScore > 0.5 },
+    { label: 'Delirium', score: result.deliriumScore, danger: result.deliriumScore > 0.5 },
   ];
 
   if (compact) {
@@ -56,7 +56,7 @@ export function AIStatusPanel({ result, compact = false }: AIStatusPanelProps) {
           </Badge>
         )}
         {vitals.map(v => (
-          <span key={v.label} className={cn('text-[9px] font-mono', v.danger ? 'text-destructive font-bold' : 'text-muted-foreground/60')}>
+          <span key={v.label} className={cn('text-[9px] font-mono', v.danger ? 'text-destructive font-bold' : 'text-muted-foreground')}>
             {v.value}{v.unit}
           </span>
         ))}
@@ -65,56 +65,52 @@ export function AIStatusPanel({ result, compact = false }: AIStatusPanelProps) {
   }
 
   return (
-    <Card className="glass-card border-0 neon-border overflow-hidden">
-      <CardContent className="p-3 space-y-3">
-        {/* Problem Badges */}
+    <Card className="border border-border shadow-sm overflow-hidden">
+      <CardContent className="p-4 space-y-3">
         <div className="flex items-center gap-2 flex-wrap">
           <Brain className="h-3.5 w-3.5 text-primary" />
           <span className="text-[10px] font-formal font-semibold gradient-text">AI Analysis</span>
           {result.isEmergency && (
-            <Badge variant="destructive" className="text-[9px] animate-pulse-alert neon-danger ml-auto">
+            <Badge variant="destructive" className="text-[9px] animate-pulse-alert ml-auto">
               🚨 EMERGENCY
             </Badge>
           )}
         </div>
 
-        {/* Vitals Row */}
         <div className="grid grid-cols-3 gap-2">
           {vitals.map(v => (
             <div key={v.label} className={cn(
-              'rounded-lg p-2 text-center border',
-              v.danger ? 'border-destructive/30 bg-destructive/5' : 'border-border/20 bg-muted/10'
+              'rounded-lg p-2.5 text-center border',
+              v.danger ? 'border-destructive/30 bg-destructive/5' : 'border-border bg-muted/30'
             )}>
-              <v.icon className={cn('h-3 w-3 mx-auto mb-1', v.danger ? 'text-destructive' : 'text-primary/60')} />
+              <v.icon className={cn('h-3.5 w-3.5 mx-auto mb-1', v.danger ? 'text-destructive' : 'text-primary')} />
               <p className={cn('text-sm font-bold font-mono', v.danger ? 'text-destructive' : 'text-foreground')}>
                 {v.value}<span className="text-[8px] text-muted-foreground ml-0.5">{v.unit}</span>
               </p>
-              <p className="text-[8px] text-muted-foreground/50">{v.label}</p>
+              <p className="text-[8px] text-muted-foreground">{v.label}</p>
             </div>
           ))}
         </div>
 
-        {/* AI Scores */}
         <div className="space-y-1.5">
           {aiScores.map(s => (
             <div key={s.label} className="flex items-center gap-2">
-              <span className="text-[9px] text-muted-foreground/60 w-14">{s.label}</span>
-              <div className="flex-1 h-1.5 rounded-full bg-muted/30 overflow-hidden">
+              <span className="text-[9px] text-muted-foreground w-14">{s.label}</span>
+              <div className="flex-1 h-1.5 rounded-full bg-muted overflow-hidden">
                 <div
-                  className={cn('h-full rounded-full transition-all duration-300', s.color)}
+                  className={cn('h-full rounded-full transition-all duration-300', s.danger ? 'bg-destructive' : 'bg-primary')}
                   style={{ width: `${Math.min(s.score * 100, 100)}%` }}
                 />
               </div>
-              <span className={cn('text-[9px] font-mono w-8 text-right', s.score > 0.6 ? 'text-destructive font-bold' : 'text-muted-foreground/50')}>
+              <span className={cn('text-[9px] font-mono w-8 text-right', s.danger ? 'text-destructive font-bold' : 'text-muted-foreground')}>
                 {(s.score * 100).toFixed(0)}%
               </span>
             </div>
           ))}
         </div>
 
-        {/* Active Problems */}
         {result.problems.length > 0 && (
-          <div className="flex flex-wrap gap-1.5 pt-1 border-t border-border/20">
+          <div className="flex flex-wrap gap-1.5 pt-2 border-t border-border">
             {result.problems.map(p => {
               const cfg = problemConfig[p];
               return (

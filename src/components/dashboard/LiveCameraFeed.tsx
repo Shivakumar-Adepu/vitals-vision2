@@ -36,14 +36,12 @@ function drawPoseFrame(
 
   ctx.clearRect(0, 0, width, height);
   
-  const gradient = ctx.createLinearGradient(0, 0, 0, height);
-  gradient.addColorStop(0, 'hsl(222, 47%, 5%)');
-  gradient.addColorStop(1, 'hsl(222, 47%, 8%)');
-  ctx.fillStyle = gradient;
+  // Use a neutral dark bg for the canvas regardless of theme (medical standard)
+  ctx.fillStyle = '#0f172a';
   ctx.fillRect(0, 0, width, height);
 
   // Subtle grid
-  ctx.strokeStyle = 'hsla(195, 100%, 50%, 0.03)';
+  ctx.strokeStyle = 'rgba(100,160,220,0.04)';
   ctx.lineWidth = 0.5;
   for (let x = 0; x < width; x += 40) {
     ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, height); ctx.stroke();
@@ -53,18 +51,10 @@ function drawPoseFrame(
   }
 
   if (!landmarks?.length) {
-    ctx.fillStyle = 'hsl(215, 16%, 40%)';
+    ctx.fillStyle = 'rgba(148,163,184,0.6)';
     ctx.font = '13px Orbitron, Inter, sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText(emptyLabel, width / 2, height / 2);
-    
-    const t = (Date.now() % 3000) / 3000;
-    ctx.fillStyle = 'hsla(195, 100%, 50%, 0.25)';
-    for (let i = 0; i < 3; i++) {
-      ctx.beginPath();
-      ctx.arc(width / 2 - 20 + i * 20, height / 2 + 25, 3 + Math.sin((t + i * 0.33) * Math.PI * 2) * 2, 0, Math.PI * 2);
-      ctx.fill();
-    }
     return;
   }
 
@@ -75,8 +65,8 @@ function drawPoseFrame(
   }));
 
   const isEmergency = aiResult?.isEmergency || isFallDetected;
-  const baseColor = isEmergency ? [239, 68, 68] : [0, 212, 255];
-  const glowColor = isEmergency ? 'rgba(239,68,68,' : 'rgba(0,212,255,';
+  const baseColor = isEmergency ? [239, 68, 68] : [59, 130, 246];
+  const glowColor = isEmergency ? 'rgba(239,68,68,' : 'rgba(59,130,246,';
 
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
@@ -86,11 +76,11 @@ function drawPoseFrame(
     const end = pixelLandmarks[endIdx];
     if (!start || !end || start.visibility < 0.4 || end.visibility < 0.4) return;
 
-    ctx.strokeStyle = `${glowColor}0.12)`;
+    ctx.strokeStyle = `${glowColor}0.15)`;
     ctx.lineWidth = 8;
     ctx.beginPath(); ctx.moveTo(start.x, start.y); ctx.lineTo(end.x, end.y); ctx.stroke();
 
-    ctx.strokeStyle = `${glowColor}0.8)`;
+    ctx.strokeStyle = `${glowColor}0.85)`;
     ctx.lineWidth = 2.5;
     ctx.beginPath(); ctx.moveTo(start.x, start.y); ctx.lineTo(end.x, end.y); ctx.stroke();
   });
@@ -102,20 +92,20 @@ function drawPoseFrame(
 
     ctx.beginPath();
     ctx.arc(point.x, point.y, radius + 3, 0, 2 * Math.PI);
-    ctx.fillStyle = `${glowColor}0.12)`;
+    ctx.fillStyle = `${glowColor}0.15)`;
     ctx.fill();
 
     ctx.beginPath();
     ctx.arc(point.x, point.y, radius, 0, 2 * Math.PI);
     ctx.fillStyle = `rgb(${baseColor.join(',')})`;
     ctx.fill();
-    ctx.strokeStyle = 'rgba(255,255,255,0.25)';
+    ctx.strokeStyle = 'rgba(255,255,255,0.3)';
     ctx.lineWidth = 1;
     ctx.stroke();
   });
 
-  // HUD
-  ctx.fillStyle = 'hsla(195, 100%, 50%, 0.4)';
+  // HUD overlay
+  ctx.fillStyle = 'rgba(148,163,184,0.5)';
   ctx.font = '9px Orbitron, monospace';
   ctx.textAlign = 'left';
   ctx.fillText(`LANDMARKS: ${landmarks.length}`, 8, 16);
@@ -124,8 +114,9 @@ function drawPoseFrame(
     ctx.fillText(`HR: ${aiResult.estimatedHeartRate}bpm  SpO2: ${aiResult.estimatedSpO2}%`, 8, 28);
     ctx.fillText(`RESP: ${aiResult.estimatedRespiratoryRate}/min`, 8, 40);
     if (aiResult.problems.length > 0) {
-      ctx.fillStyle = 'rgba(239,68,68,0.8)';
-      ctx.fillText(`⚠ ${aiResult.problems.map(p => p.toUpperCase().replace('_', ' ')).join(' • ')}`, 8, 54);
+      ctx.fillStyle = 'rgba(239,68,68,0.9)';
+      ctx.font = '10px Orbitron, monospace';
+      ctx.fillText(`⚠ ${aiResult.problems.map(p => p.toUpperCase().replace('_', ' ')).join(' • ')}`, 8, 56);
     }
   }
 }
@@ -172,7 +163,6 @@ export function LiveCameraFeed({
     confidence: 0, movementScore: 0, torsoAngle: 0,
   }) : currentPose;
 
-  // Analyze remote pose too
   useEffect(() => {
     if (mobileConnected && remotePose) {
       const result = analyze(remotePose);
@@ -234,18 +224,18 @@ export function LiveCameraFeed({
   return (
     <div className="space-y-3">
       <Card className={cn(
-        'overflow-hidden glass-card border-0 transition-all duration-300',
-        isEmergency ? 'neon-danger animate-pulse-alert' : 'neon-border'
+        'overflow-hidden border shadow-sm transition-all duration-300',
+        isEmergency ? 'border-destructive/40 shadow-destructive/10 animate-pulse-alert' : 'border-border'
       )}>
         <CardHeader className="pb-2">
           <div className="flex items-center justify-between flex-wrap gap-2">
             <CardTitle className="flex items-center gap-2 text-sm font-formal">
               <Camera className="h-4 w-4 text-primary" />
               <span className="gradient-text">Skeleton Monitor</span>
-              <span className="text-muted-foreground/60 text-xs font-mono">— {roomNumber}</span>
+              <span className="text-muted-foreground text-xs font-mono">— {roomNumber}</span>
             </CardTitle>
             <div className="flex items-center gap-1.5 flex-wrap">
-              <Badge variant="outline" className="flex items-center gap-1 text-[9px] neon-border">
+              <Badge variant="outline" className="flex items-center gap-1 text-[9px]">
                 <Shield className="h-2.5 w-2.5" /> Privacy
               </Badge>
               <Badge variant="outline" className="text-[9px] flex items-center gap-1">
@@ -255,7 +245,7 @@ export function LiveCameraFeed({
                 <Smartphone className="h-2.5 w-2.5" />
                 {mobileConnected ? 'Mobile' : 'Local'}
               </Badge>
-              <Badge variant={isLive ? 'default' : 'secondary'} className={cn('flex items-center gap-1 text-[9px]', isLive && 'bg-success neon-border')}>
+              <Badge variant={isLive ? 'default' : 'secondary'} className={cn('flex items-center gap-1 text-[9px]', isLive && 'bg-success text-success-foreground')}>
                 <Wifi className="h-2.5 w-2.5" />
                 {isLive ? 'Live' : 'Off'}
               </Badge>
@@ -268,15 +258,15 @@ export function LiveCameraFeed({
             <canvas ref={canvasRef} width={640} height={480} className={cn('absolute inset-0 w-full h-full object-cover', !isLive && 'hidden')} />
 
             {cameraMode === 'off' && !mobileConnected && (
-              <div className="relative z-10 flex flex-col items-center gap-4 p-8 text-center" style={{ background: 'var(--gradient-surface)' }}>
-                <div className="p-4 rounded-2xl bg-primary/5 neon-border animate-float">
-                  <Camera className="h-10 w-10 text-primary/60" />
+              <div className="relative z-10 flex flex-col items-center gap-4 p-8 text-center bg-muted/30">
+                <div className="p-4 rounded-2xl bg-primary/10 border border-primary/20 animate-float">
+                  <Camera className="h-10 w-10 text-primary" />
                 </div>
                 <h3 className="text-base font-formal font-semibold gradient-text">Start AI Monitoring</h3>
-                <p className="text-xs text-muted-foreground/60 max-w-sm">
+                <p className="text-xs text-muted-foreground max-w-sm">
                   Multi-AI analysis: Fall Detection, Seizure Detection, Respiratory Analysis, rPPG Vitals
                 </p>
-                <Button onClick={handleStartCamera} className="gap-2 neon-border bg-primary/10 text-primary hover:bg-primary/20" disabled={isLoading}>
+                <Button onClick={handleStartCamera} className="gap-2" disabled={isLoading}>
                   <Video className="h-4 w-4" />
                   {isLoading ? 'Loading AI Model...' : 'Start Camera'}
                 </Button>
@@ -285,7 +275,7 @@ export function LiveCameraFeed({
             )}
 
             {mobileConnected && !activePose.isPersonDetected && (
-              <div className="absolute top-2 left-2 z-20 rounded-lg glass-card px-2 py-1 text-[10px] text-muted-foreground neon-border">
+              <div className="absolute top-2 left-2 z-20 rounded-lg bg-card/90 backdrop-blur px-2 py-1 text-[10px] text-muted-foreground border border-border">
                 📡 Mobile linked • scanning for person
               </div>
             )}
@@ -308,7 +298,7 @@ export function LiveCameraFeed({
 
                 {isEmergency && (
                   <div className="absolute inset-0 flex items-center justify-center z-20 pointer-events-none">
-                    <div className="bg-destructive/90 text-destructive-foreground px-6 py-3 rounded-xl neon-danger animate-pulse-alert">
+                    <div className="bg-destructive text-destructive-foreground px-6 py-3 rounded-xl shadow-lg animate-pulse-alert">
                       <div className="flex items-center gap-3">
                         <AlertTriangle className="h-7 w-7" />
                         <div>
@@ -329,7 +319,6 @@ export function LiveCameraFeed({
         </CardContent>
       </Card>
 
-      {/* AI Analysis Panel - shown when live */}
       {isLive && aiResult && (
         <AIStatusPanel result={aiResult} />
       )}

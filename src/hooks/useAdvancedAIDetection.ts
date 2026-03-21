@@ -21,7 +21,8 @@ export interface AdvancedDetectionResult {
   isEmergency: boolean;
 }
 
-const HISTORY_SIZE = 90; // ~3 seconds at 30fps
+const HISTORY_SIZE = 90;
+const FALL_COOLDOWN_MS = 5000; // prevent duplicate fall alerts within 5s
 
 export function useAdvancedAIDetection() {
   const landmarkHistory = useRef<PoseLandmark[][]>([]);
@@ -29,6 +30,10 @@ export function useAdvancedAIDetection() {
   const wristDeltaHistory = useRef<number[]>([]);
   const headDeltaHistory = useRef<number[]>([]);
   const prevLandmarks = useRef<PoseLandmark[] | null>(null);
+  const hipYHistory = useRef<number[]>([]);
+  const shoulderYHistory = useRef<number[]>([]);
+  const lastFallTime = useRef<number>(0);
+  const fallConfirmedFrames = useRef<number>(0);
 
   const analyze = useCallback((pose: PoseDetectionResult): AdvancedDetectionResult => {
     const empty: AdvancedDetectionResult = {
@@ -46,42 +51,87 @@ export function useAdvancedAIDetection() {
     const problems: DetectedProblem[] = [];
     const details: Record<string, number | string> = {};
 
-    // === 1. FALL DETECTION (Enhanced torso + velocity analysis) ===
+    // === 1. ENHANCED FALL DETECTION ===
     const leftShoulder = lm[11], rightShoulder = lm[12];
     const leftHip = lm[23], rightHip = lm[24];
+    const leftAnkle = lm[27], rightAnkle = lm[28];
     const nose = lm[0];
     
     const midShoulderY = (leftShoulder.y + rightShoulder.y) / 2;
     const midHipY = (leftHip.y + rightHip.y) / 2;
     const midShoulderX = (leftShoulder.x + rightShoulder.x) / 2;
     const midHipX = (leftHip.x + rightHip.x) / 2;
+    const midAnkleY = (leftAnkle.y + rightAnkle.y) / 2;
+
+    // Track hip and shoulder positions over time
+    hipYHistory.current.push(midHipY);
+    shoulderYHistory.current.push(midShoulderY);
+    if (hipYHistory.current.length > 30) hipYHistory.current.shift();
+    if (shoulderYHistory.current.length > 30) shoulderYHistory.current.shift();
 
     const torsoAngle = Math.abs(Math.atan2(midShoulderX - midHipX, -(midShoulderY - midHipY)) * (180 / Math.PI));
     
-    // Velocity-based fall detection
+    // Multi-signal fall detection
     let verticalVelocity = 0;
+    let hipDropVelocity = 0;
     if (prevLandmarks.current) {
       const prevMidHipY = (prevLandmarks.current[23].y + prevLandmarks.current[24].y) / 2;
+      const prevMidShoulderY = (prevLandmarks.current[11].y + prevLandmarks.current[12].y) / 2;
       verticalVelocity = midHipY - prevMidHipY;
+      hipDropVelocity = midShoulderY - prevMidShoulderY;
     }
 
-    const isTorsoHorizontal = torsoAngle > 45;
-    const isRapidDescent = verticalVelocity > 0.03;
-    const isShouldersLow = midShoulderY > 0.55;
-    const isNoseLow = nose.y > 0.6;
-    
-    const fallScore = (
-      (isTorsoHorizontal ? 0.4 : torsoAngle / 90 * 0.2) +
-      (isRapidDescent ? 0.25 : 0) +
-      (isShouldersLow ? 0.2 : 0) +
-      (isNoseLow ? 0.15 : 0)
-    );
+    // Check if shoulders are at or below hip level (person lying down)
+    const shouldersAtHipLevel = Math.abs(midShoulderY - midHipY) < 0.08;
+    // Check if head is near ankle level (fallen on ground)
+    const headNearGround = nose.y > 0.55;
+    // Rapid descent in hip position
+    const rapidDescent = verticalVelocity > 0.02 || hipDropVelocity > 0.02;
+    // Torso nearly horizontal
+    const torsoHorizontal = torsoAngle > 40;
+    // Shoulders below normal standing position
+    const shouldersLow = midShoulderY > 0.5;
+    // Head below shoulders (inverted posture)
+    const headBelowShoulders = nose.y > midShoulderY + 0.05;
+    // Ankles at same level as hips (lying flat)
+    const anklesNearHips = Math.abs(midAnkleY - midHipY) < 0.1;
 
-    if (fallScore > 0.6) problems.push('fall');
+    // Sustained hip drop over multiple frames
+    let sustainedDrop = 0;
+    if (hipYHistory.current.length >= 10) {
+      const oldHipY = hipYHistory.current[hipYHistory.current.length - 10];
+      sustainedDrop = midHipY - oldHipY;
+    }
+
+    const fallScore = Math.min(1, (
+      (torsoHorizontal ? 0.25 : torsoAngle / 90 * 0.1) +
+      (rapidDescent ? 0.2 : 0) +
+      (shouldersLow ? 0.1 : 0) +
+      (headNearGround ? 0.15 : 0) +
+      (shouldersAtHipLevel ? 0.15 : 0) +
+      (headBelowShoulders ? 0.1 : 0) +
+      (anklesNearHips ? 0.1 : 0) +
+      (sustainedDrop > 0.05 ? 0.15 : 0)
+    ));
+
+    // Require sustained fall signal (3+ frames above threshold) to avoid false positives
+    if (fallScore > 0.5) {
+      fallConfirmedFrames.current++;
+    } else {
+      fallConfirmedFrames.current = Math.max(0, fallConfirmedFrames.current - 1);
+    }
+
+    const now = Date.now();
+    if (fallConfirmedFrames.current >= 3 && (now - lastFallTime.current > FALL_COOLDOWN_MS)) {
+      problems.push('fall');
+      lastFallTime.current = now;
+    }
+
     details.torsoAngle = Math.round(torsoAngle);
     details.verticalVelocity = verticalVelocity.toFixed(4);
+    details.fallFrames = fallConfirmedFrames.current;
 
-    // === 2. SEIZURE DETECTION (Tremor frequency analysis) ===
+    // === 2. SEIZURE DETECTION ===
     let seizureScore = 0;
     if (prevLandmarks.current) {
       const wristDelta = (
@@ -93,7 +143,6 @@ export function useAdvancedAIDetection() {
       wristDeltaHistory.current.push(wristDelta);
       if (wristDeltaHistory.current.length > 60) wristDeltaHistory.current.shift();
 
-      // High frequency oscillation = seizure indicator
       if (wristDeltaHistory.current.length > 20) {
         const recent = wristDeltaHistory.current.slice(-20);
         let directionChanges = 0;
@@ -109,7 +158,7 @@ export function useAdvancedAIDetection() {
     if (seizureScore > 0.65) problems.push('seizure');
     details.seizureTremor = seizureScore.toFixed(2);
 
-    // === 3. RESPIRATORY ANALYSIS (Chest movement frequency) ===
+    // === 3. RESPIRATORY ANALYSIS ===
     const chestY = (leftShoulder.y + rightShoulder.y) / 2;
     chestYHistory.current.push(chestY);
     if (chestYHistory.current.length > HISTORY_SIZE) chestYHistory.current.shift();
@@ -118,24 +167,20 @@ export function useAdvancedAIDetection() {
     let estimatedRespiratoryRate = 16;
     if (chestYHistory.current.length > 30) {
       const recent = chestYHistory.current.slice(-60);
-      // Count zero-crossings around mean
       const mean = recent.reduce((s, v) => s + v, 0) / recent.length;
       let crossings = 0;
       for (let i = 1; i < recent.length; i++) {
         if ((recent[i] - mean) * (recent[i-1] - mean) < 0) crossings++;
       }
-      // Approx breaths = crossings / 2, scaled to per-minute (assume ~30fps)
       const breathsInWindow = crossings / 2;
       const windowSeconds = recent.length / 30;
       estimatedRespiratoryRate = Math.round((breathsInWindow / windowSeconds) * 60);
       
-      // Abnormal: <10 or >25
       if (estimatedRespiratoryRate < 10 || estimatedRespiratoryRate > 25) {
         breathingScore = 0.8;
         problems.push('labored_breathing');
       }
       
-      // Check amplitude (very shallow breathing)
       const amplitude = Math.max(...recent) - Math.min(...recent);
       if (amplitude < 0.002) {
         breathingScore = Math.max(breathingScore, 0.7);
@@ -144,7 +189,7 @@ export function useAdvancedAIDetection() {
     }
     details.respiratoryRate = estimatedRespiratoryRate;
 
-    // === 4. BEHAVIORAL/DELIRIUM (Erratic head movement) ===
+    // === 4. DELIRIUM DETECTION ===
     let deliriumScore = 0;
     if (prevLandmarks.current) {
       const headDelta = Math.sqrt(
@@ -163,7 +208,7 @@ export function useAdvancedAIDetection() {
       }
     }
 
-    // === 5. rPPG SIMULATION (Estimated from movement + pose confidence) ===
+    // === 5. VITALS ESTIMATION ===
     const baseHR = 72;
     const hrVariation = pose.movementScore * 30 + (fallScore > 0.5 ? 20 : 0) + (seizureScore > 0.5 ? 15 : 0);
     const estimatedHeartRate = Math.round(baseHR + hrVariation + (Math.random() - 0.5) * 4);
@@ -200,7 +245,11 @@ export function useAdvancedAIDetection() {
     chestYHistory.current = [];
     wristDeltaHistory.current = [];
     headDeltaHistory.current = [];
+    hipYHistory.current = [];
+    shoulderYHistory.current = [];
     prevLandmarks.current = null;
+    fallConfirmedFrames.current = 0;
+    lastFallTime.current = 0;
   }, []);
 
   return { analyze, reset };
