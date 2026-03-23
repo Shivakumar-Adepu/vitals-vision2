@@ -14,12 +14,13 @@ serve(async (req: Request) => {
   try {
     const supabaseUrl = Deno.env.get("SUPABASE_URL");
     const supabaseKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    const resendApiKey = Deno.env.get("RESEND_API_KEY");
+
     if (!supabaseUrl || !supabaseKey) {
       throw new Error("Missing Supabase configuration");
     }
 
     const supabase = createClient(supabaseUrl, supabaseKey);
-
     const { alert_type, confidence, room_number, user_id } = await req.json();
 
     if (!alert_type || !user_id) {
@@ -29,16 +30,14 @@ serve(async (req: Request) => {
       });
     }
 
-    // Get active notification contacts for this user
+    // Get active notification contacts
     const { data: contacts, error: contactsError } = await supabase
       .from("notification_contacts")
       .select("*")
       .eq("user_id", user_id)
       .eq("is_active", true);
 
-    if (contactsError) {
-      throw new Error(`Failed to fetch contacts: ${contactsError.message}`);
-    }
+    if (contactsError) throw new Error(`Failed to fetch contacts: ${contactsError.message}`);
 
     // Get notification settings
     const { data: settings } = await supabase
@@ -64,20 +63,7 @@ serve(async (req: Request) => {
       });
     }
 
-    const notifiedContacts: string[] = [];
-
-    // Send email notifications via Supabase Auth admin (built-in SMTP)
-    if (settings?.email_alerts && contacts && contacts.length > 0) {
-      for (const contact of contacts) {
-        if (contact.email) {
-          // Use Supabase's built-in email through the auth.admin API isn't available for custom emails
-          // Instead, we'll store the notification record for the frontend to display
-          notifiedContacts.push(`${contact.name} (${contact.email})`);
-        }
-      }
-    }
-
-    // Create a notification record in alert_logs for tracking
+    // Create alert record
     const isHighPriority = confidence >= 0.9;
     const { data: alertData, error: alertError } = await supabase
       .from("alert_logs")
@@ -93,11 +79,69 @@ serve(async (req: Request) => {
       .select()
       .single();
 
-    if (alertError) {
-      throw new Error(`Failed to create alert: ${alertError.message}`);
+    if (alertError) throw new Error(`Failed to create alert: ${alertError.message}`);
+
+    // Send emails via Resend
+    const notifiedContacts: string[] = [];
+    const emailErrors: string[] = [];
+
+    if (resendApiKey && settings?.email_alerts && contacts && contacts.length > 0) {
+      const emailContacts = contacts.filter((c: any) => c.email);
+
+      for (const contact of emailContacts) {
+        try {
+          const confidencePct = (confidence * 100).toFixed(0);
+          const res = await fetch("https://api.resend.com/emails", {
+            method: "POST",
+            headers: {
+              "Authorization": `Bearer ${resendApiKey}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              from: "VitalsVision Alerts <onboarding@resend.dev>",
+              to: [contact.email],
+              subject: `🚨 EMERGENCY: ${alert_type} Detected — Room ${room_number || "ICU-101"}`,
+              html: `
+                <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;padding:20px;">
+                  <div style="background:#dc2626;color:white;padding:16px 24px;border-radius:8px 8px 0 0;">
+                    <h1 style="margin:0;font-size:20px;">🚨 Emergency Alert: ${alert_type} Detected</h1>
+                  </div>
+                  <div style="background:#fef2f2;padding:24px;border:1px solid #fecaca;border-radius:0 0 8px 8px;">
+                    <table style="width:100%;border-collapse:collapse;">
+                      <tr><td style="padding:8px 0;font-weight:bold;color:#991b1b;">Alert Type:</td><td style="padding:8px 0;color:#dc2626;font-weight:bold;font-size:18px;">${alert_type}</td></tr>
+                      <tr><td style="padding:8px 0;font-weight:bold;color:#991b1b;">Room:</td><td style="padding:8px 0;">${room_number || "ICU-101"}</td></tr>
+                      <tr><td style="padding:8px 0;font-weight:bold;color:#991b1b;">Confidence:</td><td style="padding:8px 0;">${confidencePct}%</td></tr>
+                      <tr><td style="padding:8px 0;font-weight:bold;color:#991b1b;">Priority:</td><td style="padding:8px 0;color:${isHighPriority ? '#dc2626' : '#d97706'};font-weight:bold;">${isHighPriority ? "HIGH" : "MEDIUM"}</td></tr>
+                      <tr><td style="padding:8px 0;font-weight:bold;color:#991b1b;">Time:</td><td style="padding:8px 0;">${new Date().toLocaleString()}</td></tr>
+                    </table>
+                    <div style="margin-top:20px;padding:12px;background:#fff;border-radius:6px;border-left:4px solid #dc2626;">
+                      <p style="margin:0;font-weight:bold;color:#991b1b;">Immediate Response Required</p>
+                      <p style="margin:8px 0 0;color:#6b7280;font-size:14px;">Dear ${contact.name}, please respond to this ${alert_type.toLowerCase()} alert immediately. Patient requires attention in ${room_number || "ICU-101"}.</p>
+                    </div>
+                  </div>
+                  <p style="text-align:center;color:#9ca3af;font-size:11px;margin-top:16px;">VitalsVision AI Patient Monitoring System</p>
+                </div>
+              `,
+            }),
+          });
+
+          if (res.ok) {
+            notifiedContacts.push(`${contact.name} (${contact.email})`);
+          } else {
+            const errBody = await res.text();
+            emailErrors.push(`${contact.email}: ${errBody}`);
+            console.error(`Resend error for ${contact.email}:`, errBody);
+          }
+        } catch (emailErr) {
+          emailErrors.push(`${contact.email}: ${emailErr}`);
+          console.error(`Email send failed for ${contact.email}:`, emailErr);
+        }
+      }
+    } else if (!resendApiKey) {
+      console.warn("RESEND_API_KEY not configured — skipping email delivery");
     }
 
-    // Broadcast real-time notification to all connected clients
+    // Broadcast real-time notification
     const channel = supabase.channel("emergency-broadcast");
     await channel.send({
       type: "broadcast",
@@ -118,11 +162,10 @@ serve(async (req: Request) => {
         success: true,
         alert_id: alertData.id,
         notified_contacts: notifiedContacts,
-        message: `Alert created. ${notifiedContacts.length} contact(s) notified.`,
+        email_errors: emailErrors.length > 0 ? emailErrors : undefined,
+        message: `Alert created. ${notifiedContacts.length} contact(s) emailed.`,
       }),
-      {
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      }
+      { headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   } catch (error: unknown) {
     console.error("Error in send-alert-notification:", error);
