@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
-import * as mpPose from '@mediapipe/pose';
+import { Pose, POSE_CONNECTIONS as MP_POSE_CONNECTIONS } from '@mediapipe/pose';
 import type { Results } from '@mediapipe/pose';
 
-const POSE_CONNECTIONS = (mpPose as any).POSE_CONNECTIONS as Array<[number, number]>;
+const POSE_CONNECTIONS = MP_POSE_CONNECTIONS as Array<[number, number]>;
 
 type PoseInstance = {
   setOptions: (options: Record<string, unknown>) => void;
@@ -35,7 +35,6 @@ interface UsePoseDetectionOptions {
 }
 
 // ── Shared singleton for MediaPipe Pose ──
-// Pre-initialize once so subsequent startCamera calls are instant.
 let sharedPosePromise: Promise<PoseInstance> | null = null;
 let sharedPose: PoseInstance | null = null;
 
@@ -44,31 +43,29 @@ function getOrCreatePose(): Promise<PoseInstance> {
   if (sharedPosePromise) return sharedPosePromise;
 
   sharedPosePromise = (async () => {
-    const PoseCtor =
-      (mpPose as any).Pose ??
-      (mpPose as any).default?.Pose ??
-      (mpPose as any).default;
+    try {
+      const pose = new Pose({
+        locateFile: (file: string) => `/mediapipe/pose/${file}`,
+      }) as unknown as PoseInstance;
 
-    if (typeof PoseCtor !== 'function') {
-      throw new Error('MediaPipe Pose failed to load. Please refresh.');
+      pose.setOptions({
+        modelComplexity: 0,
+        smoothLandmarks: true,
+        enableSegmentation: false,
+        smoothSegmentation: false,
+        minDetectionConfidence: 0.5,
+        minTrackingConfidence: 0.5,
+      });
+
+      await pose.initialize();
+      sharedPose = pose;
+      return pose;
+    } catch (err) {
+      // Reset so next call retries
+      sharedPosePromise = null;
+      sharedPose = null;
+      throw err;
     }
-
-    const pose = new PoseCtor({
-      locateFile: (file: string) => `/mediapipe/pose/${file}`,
-    }) as PoseInstance;
-
-    pose.setOptions({
-      modelComplexity: 0, // Always lite for speed
-      smoothLandmarks: true,
-      enableSegmentation: false,
-      smoothSegmentation: false,
-      minDetectionConfidence: 0.5,
-      minTrackingConfidence: 0.5,
-    });
-
-    await pose.initialize();
-    sharedPose = pose;
-    return pose;
   })();
 
   return sharedPosePromise;
